@@ -100,7 +100,7 @@
                     if (typeof window.MutationObserver === 'function') {
                         var modalSeen = false;
                         modalObserver = new window.MutationObserver(function() {
-                            var modal = document.getElementById('glightbox-body');
+                            var modal = document.getElementById('glightbox-body') || document.querySelector('.fancybox-wrap');
                             if (modal) {
                                 modalSeen = true;
                                 var frame = modal.querySelector('iframe');

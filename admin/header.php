@@ -18,6 +18,13 @@ include dirname(__DIR__) . '/preloads/autoloader.php';
 
 require_once dirname(dirname(dirname(__DIR__))) . '/include/cp_header.php';
 
+if (!class_exists('XoopsModules\Tadtools\Utility')) {
+    $tadtoolsAutoloader = XOOPS_ROOT_PATH . '/modules/tadtools/preloads/autoloader.php';
+    if (is_file($tadtoolsAutoloader)) {
+        require_once $tadtoolsAutoloader;
+    }
+}
+
 if (!isset($xoopsUser) || !is_object($xoopsUser) || !$xoopsUser->isAdmin(1)) {
     redirect_header(XOOPS_URL, 3, _NOPERM);
     exit;

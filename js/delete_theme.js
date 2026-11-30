@@ -21,6 +21,7 @@
                 var token = link.getAttribute('data-token') || '';
                 var frameName = 'tad_adm_del_theme_frame_' + Date.now();
                 var iframeHtml = '<iframe name="' + frameName + '" style="width:100%;height:100%;min-height:420px;border:0;"></iframe>';
+                var openedInModal = false;
                 if (window.TadGLightbox && typeof window.TadGLightbox.openHtml === 'function') {
                     window.TadGLightbox.openHtml(iframeHtml, {
                         width: '640',
@@ -29,12 +30,29 @@
                         reload: true,
                         preventClosedOutside: true
                     });
+                    openedInModal = true;
+                } else if ($.fancybox && typeof $.fancybox.open === 'function') {
+                    $.fancybox.open({
+                        content: iframeHtml,
+                        width: 640,
+                        height: 480,
+                        autoSize: false,
+                        helpers: {
+                            overlay: { closeClick: false }
+                        },
+                        afterClose: function () {
+                            window.location.reload();
+                        }
+                    });
+                    openedInModal = true;
                 }
                 window.setTimeout(function () {
                     var form = document.createElement('form');
                     form.method = 'POST';
                     form.action = 'main.php';
-                    form.target = frameName;
+                    if (openedInModal) {
+                        form.target = frameName;
+                    }
                     form.style.display = 'none';
                     var fields = {
                         op: 'delete_theme',

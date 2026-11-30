@@ -229,3 +229,4 @@ define('_MA_TADADM_WARN_CHMOD', '%d chmod operation(s) failed');
 define('_MA_TADADM_WARN_DELETE', '%d path(s) could not be deleted, please remove them manually');
 define('_MA_TADADM_SCHOOLWEB_NO_SYMLINK', 'No symlink exists for this module on the centralized platform; cannot install');
 define('_MA_TADADM_SCHOOLWEB_INSTALL_BLOCKED', 'Installation aborted: no valid symlink exists for module "%s" on the centralized platform.');
+define('_MA_TADADM_SCHOOLWEB_UPGRADE_BY_CENTER', 'Upgrades on the centralized platform are managed centrally.');

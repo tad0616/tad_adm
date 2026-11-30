@@ -1,3 +1,10 @@
+Tad Adm 3.91 (Released 2026-11-30)
+==================================================================
+1. Added an "Authorization Key" preference to install or upgrade packages restricted to authorized sites
+2. Prioritized PHP's built-in ZipArchive for package extraction, fixing incomplete extraction of some archive files
+3. Fixed an error when opening Online Install/Upgrade on sites where tadtools has not yet been upgraded
+4. On centralized platforms, clicking Online Install/Upgrade now notifies that upgrades are managed centrally and redirects to the Modules Administration page
+
 Tad Adm 3.9 (Released 2026-11-25)
 ==================================================================
 1. Enhanced front-end and back-end security (reinforced CSRF validation, system administrator permission checks, output escaping, and package download validation)

@@ -80,23 +80,22 @@
         bindUpdateForm(frame);
     }
 
-    function scanGLightboxFrames() {
-        var modal = document.getElementById('glightbox-body');
-        if (!modal) {
-            return;
-        }
-        var frames = modal.querySelectorAll('iframe');
-        Array.prototype.forEach.call(frames, attachFrameGuard);
+    function scanLightboxFrames() {
+        var modals = document.querySelectorAll('#glightbox-body, .fancybox-wrap');
+        Array.prototype.forEach.call(modals, function (modal) {
+            var frames = modal.querySelectorAll('iframe');
+            Array.prototype.forEach.call(frames, attachFrameGuard);
+        });
     }
 
     if (typeof window.MutationObserver === 'function') {
         var observer = new window.MutationObserver(function () {
-            scanGLightboxFrames();
+            scanLightboxFrames();
         });
         var startObserve = function () {
             if (document.body) {
                 observer.observe(document.body, { childList: true, subtree: true });
-                scanGLightboxFrames();
+                scanLightboxFrames();
             }
         };
         if (document.readyState === 'loading') {

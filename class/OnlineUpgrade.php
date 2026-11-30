@@ -134,21 +134,45 @@ class OnlineUpgrade
         $xoopsTpl->assign('theme_set', $xoopsConfig['theme_set']);
         $xoopsTpl->assign('inSchoolWeb', $inSchoolWeb);
 
-        $GLightbox = new GLightbox('.modulesadmin', '640', '480');
-        $GLightbox->render(true);
+        self::render_lightbox('.modulesadmin', '640', '480', true);
 
         xoops_loadLanguage('main', 'tadtools');
         $xoTheme->addStylesheet('modules/tadtools/sweet-alert/sweet-alert.css');
         $xoTheme->addScript('modules/tadtools/sweet-alert/sweet-alert.js');
         $xoTheme->addScript('modules/tad_adm/js/delete_theme.js');
 
-        $FooTable = new FooTable();
-        $FooTable->render();
+        if (class_exists(FooTable::class)) {
+            $FooTable = new FooTable();
+            $FooTable->render();
+        }
 
         $xoopsTpl->assign('jquery', Utility::get_jquery(true));
 
-        $EasyResponsiveTabs = new EasyResponsiveTabs('#modTab');
-        $EasyResponsiveTabs->render();
+        if (class_exists(EasyResponsiveTabs::class)) {
+            $EasyResponsiveTabs = new EasyResponsiveTabs('#modTab');
+            $EasyResponsiveTabs->render();
+        }
+    }
+
+    /**
+     * 依序嘗試以 GLightbox、FancyBox 綁定彈跳視窗；皆不可用時略過，避免舊版 tadtools 造成致命錯誤
+     *
+     * @param string      $selector
+     * @param string      $width
+     * @param string|null $height
+     * @param bool        $reload
+     * @return void
+     */
+    protected static function render_lightbox($selector, $width = '90%', $height = null, $reload = true)
+    {
+        if (class_exists(GLightbox::class)) {
+            $lightbox = new GLightbox($selector, $width, $height);
+            $lightbox->render($reload);
+        } elseif (class_exists('XoopsModules\Tadtools\FancyBox')) {
+            $lightbox = new \XoopsModules\Tadtools\FancyBox($selector, $width, $height);
+            $lightbox->set_type('iframe');
+            $lightbox->render($reload);
+        }
     }
 
     //列出所有XOOPS升級資訊
@@ -188,16 +212,19 @@ class OnlineUpgrade
         // Utility::dd($all_patch);
         $xoopsTpl->assign('all_patch', $all_patch);
 
-        $FooTable = new FooTable();
-        $FooTable->render();
+        if (class_exists(FooTable::class)) {
+            $FooTable = new FooTable();
+            $FooTable->render();
+        }
 
-        $GLightbox = new GLightbox('.modulesadmin');
-        $GLightbox->render(true);
+        self::render_lightbox('.modulesadmin', '90%', null, true);
 
         $xoopsTpl->assign('jquery', Utility::get_jquery(true));
 
-        $EasyResponsiveTabs = new EasyResponsiveTabs('#xoopsTab');
-        $EasyResponsiveTabs->render();
+        if (class_exists(EasyResponsiveTabs::class)) {
+            $EasyResponsiveTabs = new EasyResponsiveTabs('#xoopsTab');
+            $EasyResponsiveTabs->render();
+        }
     }
 
     //取得系統的升級或修補檔

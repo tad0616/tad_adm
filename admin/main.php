@@ -13,6 +13,10 @@ if (!$sys_adm) {
     exit;
 }
 require_once dirname(__DIR__) . '/function.php';
+if ($inSchoolWeb) {
+    redirect_header(XOOPS_URL . '/modules/system/admin.php?fct=modulesadmin', 3, _MA_TADADM_SCHOOLWEB_UPGRADE_BY_CENTER);
+    exit;
+}
 
 /*-----------執行動作判斷區----------*/
 $op         = Request::getString('op');

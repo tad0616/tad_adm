@@ -8,9 +8,14 @@
         <a href="main.php" class="btn btn-primary" id="theme-delete-close"><{$smarty.const._MA_TADADM_THEME_DELETE_CLOSE}></a>
         <script>
             document.getElementById('theme-delete-close').addEventListener('click', function (event) {
-                if (window.parent !== window && window.parent.TadGLightbox && typeof window.parent.TadGLightbox.close === 'function') {
-                    event.preventDefault();
-                    window.parent.TadGLightbox.close();
+                if (window.parent !== window) {
+                    if (window.parent.TadGLightbox && typeof window.parent.TadGLightbox.close === 'function') {
+                        event.preventDefault();
+                        window.parent.TadGLightbox.close();
+                    } else if (window.parent.jQuery && window.parent.jQuery.fancybox && typeof window.parent.jQuery.fancybox.close === 'function') {
+                        event.preventDefault();
+                        window.parent.jQuery.fancybox.close();
+                    }
                 }
             });
         </script>
