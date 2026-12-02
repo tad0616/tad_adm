@@ -1,3 +1,4 @@
+<{counter name="tad_adm_patch_lightbox_no" assign="lightbox_no"}>
 <tr id="<{$mod.dirname|default:''|escape:'html'}>" style="background: <{$mod.background|default:''|escape:'html'}>;">
     <td>
         <div style="margin:4px 0px; font-size: 1.67rem; font-weight: bolder;">
@@ -27,7 +28,7 @@
         <!-- <div><{$mod.status|default:''|escape:'html'}>-<{$mod.function|default:''|escape:'html'}></div> -->
         <{if $mod.function|default:''=='unable'}>
             <{if $mod.status|default:''== $smarty.const._MA_TADADM_PATCH_INSTALLED}>
-                <a href="xoops.php?op=<{$mod.xoops_type|default:''|escape:'url'}>_xoops&amp;file_link=<{$mod.file_link|default:''|escape:'url'}>&amp;xoops_sn=<{$mod.xoops_sn|default:''|escape:'url'}>&amp;tad_adm_tpl=clean" class="modulesadmin latest_btn"  data-type="external">
+                <a href="xoops.php?op=<{$mod.xoops_type|default:''|escape:'url'}>_xoops&amp;file_link=<{$mod.file_link|default:''|escape:'url'}>&amp;xoops_sn=<{$mod.xoops_sn|default:''|escape:'url'}>&amp;tad_adm_tpl=clean" class="modulesadmin latest_btn"  data-type="external" data-gallery="tad-adm-patch-<{$lightbox_no|default:''|escape:'html'}>">
                     <{$smarty.const._MA_TADADM_PATCH_INSTALLED}>
                 </a>
             <{else}>
@@ -36,7 +37,7 @@
                 </div>
             <{/if}>
         <{elseif $mod.function|default:''=='upgrade' or $mod.function|default:''=='latest'}>
-            <a href="xoops.php?op=<{$mod.xoops_type|default:''|escape:'url'}>_xoops&amp;file_link=<{$mod.file_link|default:''|escape:'url'}>&amp;xoops_sn=<{$mod.xoops_sn|default:''|escape:'url'}>&amp;tad_adm_tpl=clean" class="modulesadmin <{if $mod.function=='latest'}>latest_btn<{else}>install_btn<{/if}>"  data-type="external" >
+            <a href="xoops.php?op=<{$mod.xoops_type|default:''|escape:'url'}>_xoops&amp;file_link=<{$mod.file_link|default:''|escape:'url'}>&amp;xoops_sn=<{$mod.xoops_sn|default:''|escape:'url'}>&amp;tad_adm_tpl=clean" class="modulesadmin <{if $mod.function=='latest'}>latest_btn<{else}>install_btn<{/if}>"  data-type="external" data-gallery="tad-adm-patch-<{$lightbox_no|default:''|escape:'html'}>">
                 <{if $mod.function=='latest'}>
                     <{$smarty.const._MA_TADADM_MOD_LATEST}>
                 <{else}>
