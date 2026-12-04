@@ -230,3 +230,10 @@ define('_MA_TADADM_WARN_DELETE', '%d path(s) could not be deleted, please remove
 define('_MA_TADADM_SCHOOLWEB_NO_SYMLINK', 'No symlink exists for this module on the centralized platform; cannot install');
 define('_MA_TADADM_SCHOOLWEB_INSTALL_BLOCKED', 'Installation aborted: no valid symlink exists for module "%s" on the centralized platform.');
 define('_MA_TADADM_SCHOOLWEB_UPGRADE_BY_CENTER', 'Upgrades on the centralized platform are managed centrally.');
+define('_MA_TADADM_IFRAME_BLOCKED_MSG', 'This host blocks embedded frames, so this page cannot open in a popup. Please open it in a new tab.');
+define('_MA_TADADM_OPEN_IN_NEW_TAB', 'Open in new tab');
+define('_MA_TADADM_CLOSE', 'Close');
+define('_MA_TADADM_SSH_PASS_CACHED', 'SSH password is encrypted and cached for this session (valid for 30 minutes). Leave blank to reuse it, or enter a new password to override.');
+define('_MA_TADADM_SSH_PASS_CACHED_PLACEHOLDER', '•••••••• (Password cached; click Login SSH directly)');
+define('_MA_TADADM_SSH_PASS_CLEAR', 'Clear cached password');
+define('_MA_TADADM_SSH_PASS_CLEARED', 'Cached SSH password has been cleared. Please enter it again.');

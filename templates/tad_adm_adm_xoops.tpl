@@ -53,7 +53,7 @@
                 <{/if}>
             </div>
         </div>
-        <script src="<{$xoops_url}>/modules/tad_adm/js/xoops_upgrade_progress.js?v=2026112501"></script>
+        <script src="<{$xoops_url}>/modules/tad_adm/js/xoops_upgrade_progress.js?v=2026120401"></script>
         <script>
             $(function() {
                 var stopProgress = null;
@@ -119,6 +119,11 @@
                 }
 
                 document.addEventListener('click', function(event) {
+                    try {
+                        if (window.sessionStorage && window.sessionStorage.getItem('tad_adm_iframe_blocked') === '1') {
+                            return;
+                        }
+                    } catch (e) {}
                     var link = event.target.closest('a.modulesadmin[href*="op=upgrade_xoops"]:not(.disabled)');
                     if (!link || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
                         return;

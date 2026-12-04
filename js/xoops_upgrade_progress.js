@@ -19,21 +19,28 @@
         bindSshForm: function (form, content, status, result, uncertain, endpoint, confirmedContent) {
             var submitted = false;
             var stopProgress;
-            result.addEventListener('load', function () {
-                if (!submitted) {
-                    return;
+            var canFetch = typeof window.fetch === 'function' &&
+                typeof window.FormData === 'function' &&
+                typeof window.DOMParser === 'function';
+
+            function extractResponseText(doc) {
+                if (!doc || !doc.body) {
+                    return '';
                 }
-                var confirmed = false;
-                var handoffContent;
-                try {
-                    if (result.contentWindow.location.href === 'about:blank') {
-                        return;
-                    }
-                    confirmed = !!result.contentDocument.getElementById('tad-adm-upgrade-handoff');
-                    handoffContent = result.contentDocument.getElementById('tad-adm-upgrade-handoff-content');
-                } catch (error) {
-                    confirmed = false;
+                var bodyCopy = doc.body.cloneNode(true);
+                bodyCopy.querySelectorAll('script, style').forEach(function (node) {
+                    node.remove();
+                });
+                var text = (bodyCopy.textContent || '').replace(/\s+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+                if (text.length > 2000) {
+                    text = text.slice(0, 2000) + '…';
                 }
+                return text;
+            }
+
+            function finishWithDocument(doc, showIframeOnUnconfirmed) {
+                var confirmed = !!(doc && doc.getElementById('tad-adm-upgrade-handoff'));
+                var handoffContent = doc ? doc.getElementById('tad-adm-upgrade-handoff-content') : null;
                 submitted = false;
                 if (confirmed && stopProgress) {
                     stopProgress();
@@ -42,6 +49,7 @@
                 status.hidden = confirmed;
                 uncertain.hidden = confirmed;
                 if (confirmed && handoffContent && confirmedContent) {
+                    confirmedContent.textContent = '';
                     var copy = handoffContent.cloneNode(true);
                     copy.querySelectorAll('script').forEach(function (script) {
                         script.remove();
@@ -49,29 +57,91 @@
                     confirmedContent.appendChild(copy);
                     confirmedContent.hidden = false;
                     result.hidden = true;
-                } else {
+                } else if (showIframeOnUnconfirmed) {
                     result.hidden = false;
+                } else {
+                    result.hidden = true;
+                    var errText = extractResponseText(doc);
+                    if (errText && confirmedContent) {
+                        confirmedContent.textContent = '';
+                        var pre = document.createElement('pre');
+                        pre.className = 'alert alert-danger mt-2 mb-0';
+                        pre.style.whiteSpace = 'pre-wrap';
+                        pre.textContent = errText;
+                        confirmedContent.appendChild(pre);
+                        confirmedContent.hidden = false;
+                    }
                 }
                 updateUpgradeDialog();
+            }
+
+            result.addEventListener('load', function () {
+                if (!submitted || canFetch) {
+                    return;
+                }
+                var doc = null;
+                try {
+                    if (result.contentWindow.location.href === 'about:blank') {
+                        return;
+                    }
+                    doc = result.contentDocument;
+                } catch (error) {
+                    doc = null;
+                }
+                finishWithDocument(doc, true);
             });
+
             form.addEventListener('submit', function (event) {
+                if (event.submitter && event.submitter.name === 'clear_ssh_cache') {
+                    form.removeAttribute('target');
+                    return;
+                }
                 if (submitted) {
                     event.preventDefault();
                     return;
                 }
                 submitted = true;
-                form.target = result.name;
                 var token = window.tadAdmUpgradeProgress.token();
                 form.elements.upgrade_progress_token.value = token;
+                var formData = canFetch ? new window.FormData(form) : null;
+                if (canFetch) {
+                    event.preventDefault();
+                } else {
+                    form.target = result.name;
+                }
                 content.hidden = true;
                 status.hidden = false;
                 status.textContent = status.getAttribute(token ? 'data-progress-wait' : 'data-progress-error');
                 status.focus();
-                form.querySelector('button[type="submit"]').disabled = true;
+                var submitBtn = form.querySelector('button[type="submit"]');
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                }
                 if (token) {
                     stopProgress = window.tadAdmUpgradeProgress.start(status, token, endpoint);
                 }
                 updateUpgradeDialog();
+
+                if (canFetch) {
+                    var actionUrl = form.getAttribute('action') || window.location.href;
+                    window.fetch(actionUrl, {
+                        method: (form.getAttribute('method') || 'POST').toUpperCase(),
+                        body: formData,
+                        credentials: 'same-origin'
+                    }).then(function (response) {
+                        return response.text();
+                    }).then(function (html) {
+                        var doc = new window.DOMParser().parseFromString(html, 'text/html');
+                        finishWithDocument(doc, false);
+                    }).catch(function () {
+                        submitted = false;
+                        content.hidden = true;
+                        status.hidden = false;
+                        uncertain.hidden = false;
+                        result.hidden = true;
+                        updateUpgradeDialog();
+                    });
+                }
             });
         },
         start: function (element, token, endpoint) {

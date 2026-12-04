@@ -21,8 +21,14 @@
                 var token = link.getAttribute('data-token') || '';
                 var frameName = 'tad_adm_del_theme_frame_' + Date.now();
                 var iframeHtml = '<iframe name="' + frameName + '" style="width:100%;height:100%;min-height:420px;border:0;"></iframe>';
+                var iframeBlocked = false;
+                try {
+                    iframeBlocked = !!(window.sessionStorage && window.sessionStorage.getItem('tad_adm_iframe_blocked') === '1');
+                } catch (e) {
+                    iframeBlocked = false;
+                }
                 var openedInModal = false;
-                if (window.TadGLightbox && typeof window.TadGLightbox.openHtml === 'function') {
+                if (!iframeBlocked && window.TadGLightbox && typeof window.TadGLightbox.openHtml === 'function') {
                     window.TadGLightbox.openHtml(iframeHtml, {
                         width: '640',
                         height: '480',
@@ -31,7 +37,7 @@
                         preventClosedOutside: true
                     });
                     openedInModal = true;
-                } else if ($.fancybox && typeof $.fancybox.open === 'function') {
+                } else if (!iframeBlocked && $.fancybox && typeof $.fancybox.open === 'function') {
                     $.fancybox.open({
                         content: iframeHtml,
                         width: 640,

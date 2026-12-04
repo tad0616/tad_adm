@@ -18,7 +18,7 @@
             <{$smarty.const._MA_TADADM_SSH_ID}><{$smarty.const._TAD_FOR}>
             </label>
             <div class="col-md-10">
-            <input type="text" name="ssh_id" placeholder="<{$smarty.const._MA_TADADM_SSH_ID|escape:'html'}>" class="form-control" value="<{$tad_adm_ssh_id|default:''|escape:'html'}>">
+            <input type="text" name="ssh_id" placeholder="<{$smarty.const._MA_TADADM_SSH_ID|escape:'html'}>" class="form-control" value="<{$tad_adm_ssh_id|default:''|escape:'html'}>" autocomplete="username">
             </div>
         </div>
         <div class="form-group row mb-3">
@@ -26,7 +26,10 @@
             <{$smarty.const._MA_TADADM_SSH_PASS}><{$smarty.const._TAD_FOR}>
             </label>
             <div class="col-md-10">
-            <input type="password" name="ssh_passwd" placeholder="<{$smarty.const._MA_TADADM_SSH_PASS|escape:'html'}>" class="form-control" autocomplete="current-password">
+            <input type="password" name="ssh_passwd" placeholder="<{if $has_cached_ssh_passwd|default:false}><{$smarty.const._MA_TADADM_SSH_PASS_CACHED_PLACEHOLDER|escape:'html'}><{else}><{$smarty.const._MA_TADADM_SSH_PASS|escape:'html'}><{/if}>" class="form-control" autocomplete="current-password">
+            <{if $has_cached_ssh_passwd|default:false}>
+                <div class="form-text text-success mt-1"><{$smarty.const._MA_TADADM_SSH_PASS_CACHED|escape:'html'}></div>
+            <{/if}>
             </div>
         </div>
 
@@ -46,6 +49,9 @@
             <input type="hidden" name="tad_adm_tpl" value="clean">
             <input type="hidden" name="op" value="ssh_login">
             <button type="submit" class="btn btn-primary"><{$smarty.const._MA_TADADM_LOGIN}>SSH</button>
+            <{if $has_cached_ssh_passwd|default:false}>
+                <button type="submit" name="clear_ssh_cache" value="1" formnovalidate class="btn btn-outline-secondary ms-2"><{$smarty.const._MA_TADADM_SSH_PASS_CLEAR|escape:'html'}></button>
+            <{/if}>
         </div>
     </form>
 </div>
@@ -61,7 +67,7 @@
     <div id="ssh-upgrade-confirmed" hidden></div>
     <iframe id="ssh-upgrade-result" name="ssh-upgrade-result" title="<{$smarty.const._MA_TADADM_SSH_UPGRADE_RESULT|escape:'html'}>"
             style="width: 100%; min-height: 420px; border: 0" hidden></iframe>
-    <script src="<{$xoops_url}>/modules/tad_adm/js/xoops_upgrade_progress.js?v=2026110902"></script>
+    <script src="<{$xoops_url}>/modules/tad_adm/js/xoops_upgrade_progress.js?v=2026120401"></script>
     <script>
         (function () {
             var form = document.querySelector('#ssh-login-content form');

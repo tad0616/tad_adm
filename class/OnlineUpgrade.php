@@ -10,6 +10,9 @@ use XoopsModules\Tad_adm\DunZip2;
 
 class OnlineUpgrade
 {
+    private const SSH_CACHE_COOKIE = 'tad_adm_ssh_key';
+    private const SSH_CACHE_TTL    = 1800;
+
     private static $coreUpgrade = false;
 
     //建構函數
@@ -165,13 +168,29 @@ class OnlineUpgrade
      */
     protected static function render_lightbox($selector, $width = '90%', $height = null, $reload = true)
     {
+        global $xoTheme;
+
+        $rendered = false;
         if (class_exists(GLightbox::class)) {
             $lightbox = new GLightbox($selector, $width, $height);
             $lightbox->render($reload);
+            $rendered = true;
         } elseif (class_exists('XoopsModules\Tadtools\FancyBox')) {
             $lightbox = new \XoopsModules\Tadtools\FancyBox($selector, $width, $height);
             $lightbox->set_type('iframe');
             $lightbox->render($reload);
+            $rendered = true;
+        }
+
+        if ($rendered && isset($xoTheme) && is_object($xoTheme)) {
+            $fallbackConfig = json_encode([
+                'selector'   => (string) $selector,
+                'blockedMsg' => defined('_MA_TADADM_IFRAME_BLOCKED_MSG') ? _MA_TADADM_IFRAME_BLOCKED_MSG : '',
+                'openBtn'    => defined('_MA_TADADM_OPEN_IN_NEW_TAB') ? _MA_TADADM_OPEN_IN_NEW_TAB : 'Open in new tab',
+                'closeBtn'   => defined('_MA_TADADM_CLOSE') ? _MA_TADADM_CLOSE : 'Close',
+            ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            $xoTheme->addScript('', null, "window.tadAdmIframeFallbackConfig = {$fallbackConfig};");
+            $xoTheme->addScript('modules/tad_adm/js/iframe_fallback.js?v=2026120401');
         }
     }
 
@@ -754,6 +773,7 @@ class OnlineUpgrade
         $xoopsTpl->assign('tad_adm_ssh_host', $_SESSION['tad_adm_ssh_host'] ?? ($_SERVER['SERVER_ADDR'] ?? '127.0.0.1'));
         $xoopsTpl->assign('tad_adm_ssh_id', $_SESSION['tad_adm_ssh_id'] ?? '');
         $xoopsTpl->assign('tad_adm_ssh_passwd', '');
+        $xoopsTpl->assign('has_cached_ssh_passwd', self::has_cached_ssh_password());
         $xoopsTpl->assign('token_html', isset($GLOBALS['xoopsSecurity']) && is_object($GLOBALS['xoopsSecurity']) ? $GLOBALS['xoopsSecurity']->getTokenHTML() : '');
     }
 
@@ -926,6 +946,7 @@ class OnlineUpgrade
         $xoopsTpl->assign('tad_adm_ssh_host', $_SESSION['tad_adm_ssh_host'] ?? ($_SERVER['SERVER_ADDR'] ?? '127.0.0.1'));
         $xoopsTpl->assign('tad_adm_ssh_id', $_SESSION['tad_adm_ssh_id'] ?? '');
         $xoopsTpl->assign('tad_adm_ssh_passwd', '');
+        $xoopsTpl->assign('has_cached_ssh_passwd', self::has_cached_ssh_password());
         $xoopsTpl->assign('token_html', isset($GLOBALS['xoopsSecurity']) && is_object($GLOBALS['xoopsSecurity']) ? $GLOBALS['xoopsSecurity']->getTokenHTML() : '');
     }
 
@@ -1347,25 +1368,188 @@ class OnlineUpgrade
         return sprintf(_MA_TADADM_PROGRESS_STEP, $step['op'], $step['path'] ?? implode(', ', $step['paths'] ?? []));
     }
 
+    private static function is_https_request(): bool
+    {
+        if (!empty($_SERVER['HTTPS']) && 'off' !== strtolower((string) $_SERVER['HTTPS'])) {
+            return true;
+        }
+        if (isset($_SERVER['SERVER_PORT']) && 443 === (int) $_SERVER['SERVER_PORT']) {
+            return true;
+        }
+        if (defined('XOOPS_URL') && 0 === stripos((string) XOOPS_URL, 'https://')) {
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * 確保 HttpOnly Session Cookie 中有一把隨機 32-byte 金鑰（用於拆分加密暫存 SSH 密碼）
+     */
+    public static function ensure_ssh_cache_key(): ?string
+    {
+        if (!extension_loaded('openssl')) {
+            return null;
+        }
+        $cookieVal = isset($_COOKIE[self::SSH_CACHE_COOKIE]) ? (string) $_COOKIE[self::SSH_CACHE_COOKIE] : '';
+        if (preg_match('/^[0-9a-f]{64}$/', $cookieVal)) {
+            $bin = hex2bin($cookieVal);
+            if (false !== $bin && 32 === strlen($bin)) {
+                return $bin;
+            }
+        }
+        if (headers_sent()) {
+            return null;
+        }
+        $key = random_bytes(32);
+        $hex = bin2hex($key);
+        setcookie(self::SSH_CACHE_COOKIE, $hex, [
+            'expires'  => 0,
+            'path'     => '/',
+            'secure'   => self::is_https_request(),
+            'httponly' => true,
+            'samesite' => 'Strict',
+        ]);
+        $_COOKIE[self::SSH_CACHE_COOKIE] = $hex;
+        return $key;
+    }
+
+    /**
+     * 以 AES-256-GCM 加密 SSH 密碼：密文與 TTL 存於 Session，金鑰僅存於 HttpOnly Session Cookie
+     */
+    public static function store_ssh_password(string $password): bool
+    {
+        unset($_SESSION['tad_adm_ssh_passwd']);
+        if ('' === $password || !extension_loaded('openssl')) {
+            return false;
+        }
+        $key = self::ensure_ssh_cache_key();
+        if (null === $key) {
+            return false;
+        }
+        $iv         = random_bytes(12);
+        $tag        = '';
+        $ciphertext = openssl_encrypt($password, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag);
+        if (false === $ciphertext || '' === $tag) {
+            return false;
+        }
+        $_SESSION['tad_adm_ssh_passwd_enc'] = [
+            'iv'  => base64_encode($iv),
+            'tag' => base64_encode($tag),
+            'ct'  => base64_encode($ciphertext),
+            'exp' => time() + self::SSH_CACHE_TTL,
+        ];
+        return true;
+    }
+
+    /**
+     * 讀取並解密暫存於本次工作階段的 SSH 密碼（過期或無效時自動清除）
+     */
+    public static function get_cached_ssh_password(): ?string
+    {
+        if (!extension_loaded('openssl')) {
+            return null;
+        }
+        $enc = $_SESSION['tad_adm_ssh_passwd_enc'] ?? null;
+        if (!is_array($enc) || empty($enc['iv']) || empty($enc['tag']) || empty($enc['ct']) || empty($enc['exp'])) {
+            return null;
+        }
+        if (time() > (int) $enc['exp']) {
+            self::clear_ssh_password_cache();
+            return null;
+        }
+        $cookieVal = isset($_COOKIE[self::SSH_CACHE_COOKIE]) ? (string) $_COOKIE[self::SSH_CACHE_COOKIE] : '';
+        if (!preg_match('/^[0-9a-f]{64}$/', $cookieVal)) {
+            self::clear_ssh_password_cache();
+            return null;
+        }
+        $key = hex2bin($cookieVal);
+        $iv  = base64_decode((string) $enc['iv'], true);
+        $tag = base64_decode((string) $enc['tag'], true);
+        $ct  = base64_decode((string) $enc['ct'], true);
+        if (false === $key || false === $iv || false === $tag || false === $ct) {
+            self::clear_ssh_password_cache();
+            return null;
+        }
+        $plain = openssl_decrypt($ct, 'aes-256-gcm', $key, OPENSSL_RAW_DATA, $iv, $tag);
+        if (false === $plain) {
+            self::clear_ssh_password_cache();
+            return null;
+        }
+        $_SESSION['tad_adm_ssh_passwd_enc']['exp'] = time() + self::SSH_CACHE_TTL;
+        return $plain;
+    }
+
+    public static function has_cached_ssh_password(): bool
+    {
+        return null !== self::get_cached_ssh_password();
+    }
+
+    public static function clear_ssh_password_cache(): void
+    {
+        unset($_SESSION['tad_adm_ssh_passwd'], $_SESSION['tad_adm_ssh_passwd_enc']);
+        unset($_COOKIE[self::SSH_CACHE_COOKIE]);
+        if (!headers_sent()) {
+            setcookie(self::SSH_CACHE_COOKIE, '', [
+                'expires'  => time() - 3600,
+                'path'     => '/',
+                'secure'   => self::is_https_request(),
+                'httponly' => true,
+                'samesite' => 'Strict',
+            ]);
+        }
+    }
+
     //登入SSH
     public static function ssh_login($ssh_host, $ssh_id, $ssh_passwd, $file_link = '', $dirname = '', $act = '', $update_sn = '', $xoops_sn = '', $module_sn = '')
     {
+        if (1 === \Xmf\Request::getInt('clear_ssh_cache', 0, 'POST')) {
+            self::clear_ssh_password_cache();
+            $clearedMsg = defined('_MA_TADADM_SSH_PASS_CLEARED') ? _MA_TADADM_SSH_PASS_CLEARED : '';
+            if ($xoops_sn) {
+                self::xoops_ssh_form($file_link, $xoops_sn, $act, $clearedMsg);
+            } elseif (in_array($act, ['install_other', 'upgrade_other'], true)) {
+                global $xoopsTpl;
+                $xoopsTpl->assign('action', 'main.php');
+                $xoopsTpl->assign('now_op', 'login_form');
+                $xoopsTpl->assign('dirname', '');
+                $xoopsTpl->assign('act', $act);
+                $xoopsTpl->assign('update_sn', $update_sn);
+                $xoopsTpl->assign('module_sn', $module_sn);
+                $xoopsTpl->assign('file_link', $file_link);
+                $xoopsTpl->assign('ssh_preflight_message', $clearedMsg);
+                $xoopsTpl->assign('tad_adm_ssh_id', $_SESSION['tad_adm_ssh_id'] ?? '');
+                $xoopsTpl->assign('tad_adm_ssh_passwd', '');
+                $xoopsTpl->assign('has_cached_ssh_passwd', false);
+                $xoopsTpl->assign('token_html', isset($GLOBALS['xoopsSecurity']) && is_object($GLOBALS['xoopsSecurity']) ? $GLOBALS['xoopsSecurity']->getTokenHTML() : '');
+            } else {
+                self::package_ssh_form($file_link, $dirname, $act, $update_sn, $clearedMsg);
+            }
+            return;
+        }
+
+        $effective_passwd = (string) $ssh_passwd;
+        if ('' === $effective_passwd) {
+            $cached_passwd = self::get_cached_ssh_password();
+            if (null !== $cached_passwd) {
+                $effective_passwd = $cached_passwd;
+            }
+        }
 
         $TadAmModuleConfig = self::get_adm_config();
 
         // 建立 SSH 連線
-        $ssh = Utility::ssh_login($ssh_host, $TadAmModuleConfig['ssh_port'], $ssh_id, $ssh_passwd);
+        $ssh = Utility::ssh_login($ssh_host, $TadAmModuleConfig['ssh_port'], $ssh_id, $effective_passwd);
 
-        if (empty($_SESSION['tad_adm_ssh_host'])) {
+        if (!empty($ssh_host)) {
             $_SESSION['tad_adm_ssh_host'] = $ssh_host;
         }
 
-        if (empty($_SESSION['tad_adm_ssh_id'])) {
+        if (!empty($ssh_id)) {
             $_SESSION['tad_adm_ssh_id'] = $ssh_id;
         }
 
-        // 不將 SSH 密碼明文存入 Session
-        unset($_SESSION['tad_adm_ssh_passwd']);
+        // 不明文存入 Session；改以 HttpOnly Cookie 金鑰 + Session 密文短期加密暫存
+        self::store_ssh_password($effective_passwd);
 
         $work_dir = self::get_work_dir($act);
 
@@ -2262,6 +2446,7 @@ class OnlineUpgrade
             $xoopsTpl->assign('file_link', $file_link);
             $xoopsTpl->assign('tad_adm_ssh_id', $_SESSION['tad_adm_ssh_id'] ?? '');
             $xoopsTpl->assign('tad_adm_ssh_passwd', '');
+            $xoopsTpl->assign('has_cached_ssh_passwd', self::has_cached_ssh_password());
             $xoopsTpl->assign('token_html', isset($GLOBALS['xoopsSecurity']) && is_object($GLOBALS['xoopsSecurity']) ? $GLOBALS['xoopsSecurity']->getTokenHTML() : '');
             return;
         }

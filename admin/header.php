@@ -30,6 +30,14 @@ if (!isset($xoopsUser) || !is_object($xoopsUser) || !$xoopsUser->isAdmin(1)) {
     exit;
 }
 
+if (
+    'POST' === strtoupper($_SERVER['REQUEST_METHOD'] ?? '')
+    && 'ssh_login' === \Xmf\Request::getString('op', '', 'POST')
+    && 1 !== \Xmf\Request::getInt('clear_ssh_cache', 0, 'POST')
+) {
+    \XoopsModules\Tad_adm\OnlineUpgrade::ensure_ssh_cache_key();
+}
+
 xoops_loadLanguage('main', $xoopsModule->getVar('dirname'));
 
 if (!isset($xoopsTpl) || !is_object($xoopsTpl)) {

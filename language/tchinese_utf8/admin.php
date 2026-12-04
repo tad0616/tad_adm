@@ -229,3 +229,10 @@ define('_MA_TADADM_WARN_DELETE', '有 %d 個路徑無法刪除，請自行手動
 define('_MA_TADADM_SCHOOLWEB_NO_SYMLINK', '集中式平台未建立此模組的軟連結，無法安裝');
 define('_MA_TADADM_SCHOOLWEB_INSTALL_BLOCKED', '集中式平台尚未建立「%s」模組的有效軟連結，已中止安裝。');
 define('_MA_TADADM_SCHOOLWEB_UPGRADE_BY_CENTER', '集中平台統一由中心升級');
+define('_MA_TADADM_IFRAME_BLOCKED_MSG', '主機限制嵌入視窗，無法於彈跳視窗開啟此頁面，請改以新分頁開啟。');
+define('_MA_TADADM_OPEN_IN_NEW_TAB', '以新分頁開啟');
+define('_MA_TADADM_CLOSE', '關閉');
+define('_MA_TADADM_SSH_PASS_CACHED', '已加密暫存本次工作階段的 SSH 密碼（30 分鐘內有效），留空即可直接沿用，或重新輸入密碼覆蓋。');
+define('_MA_TADADM_SSH_PASS_CACHED_PLACEHOLDER', '••••••••（已暫存密碼，可直接按登入SSH）');
+define('_MA_TADADM_SSH_PASS_CLEAR', '清除暫存密碼');
+define('_MA_TADADM_SSH_PASS_CLEARED', '已清除暫存的 SSH 密碼，請重新輸入。');
