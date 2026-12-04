@@ -13,11 +13,44 @@ class OnlineUpgrade
     private const SSH_CACHE_COOKIE = 'tad_adm_ssh_key';
     private const SSH_CACHE_TTL    = 1800;
 
+    // 線上安裝／升級連結專用的 token 名稱（網址參數為 TADADM_INSTALL_REQUEST）
+    public const INSTALL_TOKEN_NAME = 'TADADM_INSTALL';
+
     private static $coreUpgrade = false;
+
+    private static $installToken = null;
 
     //建構函數
     public function __construct()
     {}
+
+    /**
+     * 取得線上安裝／升級連結用的 token（同一次請求只產生一個，供整頁連結共用）
+     */
+    public static function install_token(): string
+    {
+        if (null === self::$installToken) {
+            self::$installToken = '';
+            if (isset($GLOBALS['xoopsSecurity']) && is_object($GLOBALS['xoopsSecurity']) && method_exists($GLOBALS['xoopsSecurity'], 'createToken')) {
+                self::$installToken = (string) $GLOBALS['xoopsSecurity']->createToken(0, self::INSTALL_TOKEN_NAME);
+            }
+        }
+        return self::$installToken;
+    }
+
+    /**
+     * 驗證線上安裝／升級連結的 token（GET 連結，驗證後不清除，讓同一頁可連續安裝多個項目）
+     * 驗證失敗時導回指定頁面並結束
+     */
+    public static function require_install_token(string $redirectUrl): void
+    {
+        $security = $GLOBALS['xoopsSecurity'] ?? null;
+        if (is_object($security) && method_exists($security, 'check') && $security->check(false, false, self::INSTALL_TOKEN_NAME)) {
+            return;
+        }
+        redirect_header($redirectUrl, 5, _MA_TADADM_INSTALL_TOKEN_INVALID);
+        exit;
+    }
 
     public static function get_adm_config()
     {
@@ -2520,7 +2553,7 @@ class OnlineUpgrade
         } elseif (empty($ssh)) {
             $preflight = isset($steps) ? UpgradeManifest::preflight($steps, XOOPS_ROOT_PATH) : self::preflight_go_scan($script, $new_file, $module_sn);
             if ($preflight['count'] > 0) {
-                $force_link = $_SERVER['PHP_SELF'] . '?' . http_build_query(['op' => $act, 'file_link' => $orig_link, 'update_sn' => $update_sn, 'module_sn' => $module_sn, 'force_ssh' => 1, 'tad_adm_tpl' => 'clean']);
+                $force_link = $_SERVER['PHP_SELF'] . '?' . http_build_query(['op' => $act, 'file_link' => $orig_link, 'update_sn' => $update_sn, 'module_sn' => $module_sn, 'force_ssh' => 1, 'tad_adm_tpl' => 'clean', self::INSTALL_TOKEN_NAME . '_REQUEST' => self::install_token()]);
                 redirect_header($fail_url, 30, self::preflight_message($preflight) . '<br><a href="' . htmlspecialchars($force_link, ENT_QUOTES) . '">SSH</a>');
             }
             $report = isset($steps) ? UpgradeManifest::run_php($steps) : self::execute_go_instructions($script, $new_file, $module_sn);

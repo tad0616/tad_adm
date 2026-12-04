@@ -237,3 +237,4 @@ define('_MA_TADADM_SSH_PASS_CACHED', 'SSH password is encrypted and cached for t
 define('_MA_TADADM_SSH_PASS_CACHED_PLACEHOLDER', '•••••••• (Password cached; click Login SSH directly)');
 define('_MA_TADADM_SSH_PASS_CLEAR', 'Clear cached password');
 define('_MA_TADADM_SSH_PASS_CLEARED', 'Cached SSH password has been cleared. Please enter it again.');
+define('_MA_TADADM_INSTALL_TOKEN_INVALID', 'The install link has expired or is invalid. Please reload the page and try again.');

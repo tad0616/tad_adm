@@ -29,6 +29,11 @@ $mid = Request::getInt('mid');
 $val = Request::getInt('val');
 $theme = Request::getString('theme');
 
+// XOOPS 修補／升級（GET 連結）必須帶有效的 token，防止 CSRF
+if (in_array($op, ['patch_xoops', 'upgrade_xoops'], true)) {
+    OnlineUpgrade::require_install_token('xoops.php');
+}
+
 switch ($op) {
 
     case 'ssh_login':
@@ -55,6 +60,8 @@ switch ($op) {
 }
 
 /*-----------秀出結果區--------------*/
+$xoopsTpl->assign('install_token_name', OnlineUpgrade::INSTALL_TOKEN_NAME . '_REQUEST');
+$xoopsTpl->assign('install_token', OnlineUpgrade::install_token());
 require_once __DIR__ . '/footer.php';
 
 /*-----------function區--------------*/

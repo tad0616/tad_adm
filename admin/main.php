@@ -47,6 +47,12 @@ $require_post_csrf = static function (string $redirectUrl = 'main.php'): void {
     }
 };
 
+// 線上安裝／升級（GET 連結）必須帶有效的 token，防止 CSRF
+$install_ops = ['install_module', 'upgrade_module', 'install_theme', 'upgrade_theme', 'install_adm_tpl', 'upgrade_adm_tpl', 'install_other', 'upgrade_other', 'install_block', 'upgrade_block'];
+if (in_array($op, $install_ops, true)) {
+    OnlineUpgrade::require_install_token('main.php');
+}
+
 switch ($op) {
 
     case 'ssh_login':
@@ -118,6 +124,8 @@ $token      = isset($GLOBALS['xoopsSecurity']) && is_object($GLOBALS['xoopsSecur
 $token_html = isset($GLOBALS['xoopsSecurity']) && is_object($GLOBALS['xoopsSecurity']) ? $GLOBALS['xoopsSecurity']->getTokenHTML() : '';
 $xoopsTpl->assign('token', $token);
 $xoopsTpl->assign('token_html', $token_html);
+$xoopsTpl->assign('install_token_name', OnlineUpgrade::INSTALL_TOKEN_NAME . '_REQUEST');
+$xoopsTpl->assign('install_token', OnlineUpgrade::install_token());
 $xoopsTpl->assign('source', $xoopsModuleConfig['source']);
 require_once __DIR__ . '/footer.php';
 
