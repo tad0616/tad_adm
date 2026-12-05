@@ -192,6 +192,16 @@ namespace {
     define('_MA_TADADM_SESSION_RESTORE_FAIL', 'session restore failed');
     define('_MA_TADADM_COPY_FAIL', 'copy %1$d %2$s');
     define('_MA_TADADM_SSH_STEPS_FAIL', 'ssh %s');
+    define('_MA_TADADM_SSH_REASON_TIMEOUT', 'ssh timeout %d');
+    define('_MA_TADADM_SSH_REASON_NO_STATUS', 'ssh status unavailable');
+    define('_MA_TADADM_SSH_REASON_DISCONNECT', 'ssh disconnect %s');
+    define('_MA_TADADM_SSH_REASON_EXIT', 'ssh exit %d ');
+    define('_MA_TADADM_SSH_REASON_OUTPUT', 'output:');
+    define('_MA_TADADM_SSH_HINT_NO_PERMISSION', 'no permission');
+    define('_MA_TADADM_SSH_HINT_NOT_FOUND', 'not found');
+    define('_MA_TADADM_SSH_HINT_KILLED', 'killed');
+    define('_MA_TADADM_SSH_HINT_TERMINATED', 'terminated');
+    define('_MA_TADADM_SSH_HINT_SEE_OUTPUT', 'see output');
     define('_MA_TADADM_UPGRADE_TIME_LIMIT_FAIL', 'time limit failed');
     define('_MA_TADADM_SSH_INCOMPLETE', 'ssh incomplete; possible partial upgrade');
     define('_MA_TADADM_MV_FAIL', 'move %s');
@@ -300,6 +310,16 @@ namespace {
         } catch (Redirect $e) {
             check(strpos($e->getMessage(), 'unavailable') !== false, 'Missing SSH exit status was accepted');
         }
+
+        $ssh = new FakeSsh(false, '');
+        $ssh->timedOut = true;
+        try {
+            OnlineUpgrade::get_new_file($url, 'demo', 'modules', 1, $ssh, 'upgrade_module');
+            throw new \RuntimeException('Expected SSH timeout failure');
+        } catch (Redirect $e) {
+            check(strpos($e->getMessage(), 'ssh timeout') !== false, 'SSH timeout reason was not reported');
+        }
+        check(15 === $ssh->keepAlive, 'SSH keep-alive was not enabled for module copy');
 
         \Xmf\Request::$forceSsh = 1;
         OnlineUpgrade::do_other($url, 12, 34, 'upgrade_other');

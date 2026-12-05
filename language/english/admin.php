@@ -221,6 +221,16 @@ define('_MA_TADADM_UPGRADE_WARN', 'Upgrade files copied, but some steps need man
 define('_MA_TADADM_WRITE_FAIL', 'Cannot write the download file %1$s. PHP runs as "%2$s" and has no write permission on the uploads directory. Fix the ownership or permissions of uploads (for example as root: chmod -R 777 uploads), or run the upgrade through SSH.');
 define('_MA_TADADM_MANIFEST_INVALID', 'The upgrade manifest upgrade.json is invalid: %s');
 define('_MA_TADADM_SSH_STEPS_FAIL', 'Some upgrade steps failed over SSH:<pre>%s</pre>');
+define('_MA_TADADM_SSH_REASON_TIMEOUT', 'The command did not finish within %d seconds (usually because the package is large or the server is slow) and reached the PHP execution time limit allowed by the host. The copy may still be running on the server; wait a few minutes and reload the page to check. If it still has not finished, ask the host administrator to raise PHP max_execution_time, or upload the files manually.');
+define('_MA_TADADM_SSH_REASON_NO_STATUS', 'The SSH connection closed before the command reported its result (the host or a firewall may have dropped a long-running connection), so completion cannot be confirmed. Reload the page to check the version and run it again if it was not updated.');
+define('_MA_TADADM_SSH_REASON_DISCONNECT', 'SSH connection error: %s');
+define('_MA_TADADM_SSH_REASON_EXIT', 'The command failed (exit code %d): ');
+define('_MA_TADADM_SSH_REASON_OUTPUT', 'Command output:');
+define('_MA_TADADM_SSH_HINT_NO_PERMISSION', 'A file or directory is not executable.');
+define('_MA_TADADM_SSH_HINT_NOT_FOUND', 'A required command was not found on the server.');
+define('_MA_TADADM_SSH_HINT_KILLED', 'The process was killed by the system, possibly due to low memory or host resource limits.');
+define('_MA_TADADM_SSH_HINT_TERMINATED', 'The process was terminated, possibly by the host execution time limit.');
+define('_MA_TADADM_SSH_HINT_SEE_OUTPUT', 'See the command output below (common causes are insufficient directory permissions or low disk space).');
 define('_MA_TADADM_WARN_STEP', 'step %1$d (%2$s): %3$d item(s) failed, e.g. %4$s');
 define('_MA_TADADM_SSH_WARN_STEP', 'Step %1$d (%2$s) did not fully succeed; check target: %3$s');
 define('_MA_TADADM_SSH_WARN_OUTPUT', 'SSH output details:');

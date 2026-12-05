@@ -1866,20 +1866,76 @@ class OnlineUpgrade
 
     private static function run_ssh_command($ssh, string $command, string $fail_url, ?string $visibleErrorFormat = null): string
     {
-        $output = $ssh->exec($command);
-        $status = $ssh->getExitStatus();
+        $timeout = self::prepare_ssh_timeout($ssh);
+        $status  = false;
+        $reason  = '';
+        try {
+            $output = $ssh->exec($command);
+            $status = $ssh->getExitStatus();
+        } catch (\RuntimeException $e) {
+            $output = false;
+            $reason = sprintf(_MA_TADADM_SSH_REASON_DISCONNECT, $e->getMessage());
+        }
         if (false === $output || 0 !== $status) {
             global $xoopsConfig;
             if (null !== $visibleErrorFormat) {
                 $xoopsConfig['redirect_message_ajax'] = 0;
             }
-            $details = trim((string) $output);
-            if ('' === $details) {
-                $details = 'SSH exit status: ' . (false === $status || null === $status ? 'unavailable' : $status);
+            if ('' === $reason) {
+                $reason = self::ssh_failure_reason($ssh, $status, $timeout);
+            }
+            $details    = $reason;
+            $outputText = trim((string) $output);
+            if ('' !== $outputText) {
+                $details .= "\n\n" . _MA_TADADM_SSH_REASON_OUTPUT . "\n" . $outputText;
             }
             redirect_header($fail_url, 30, sprintf($visibleErrorFormat ?? _MA_TADADM_SSH_STEPS_FAIL, htmlspecialchars($details, ENT_QUOTES)));
         }
         return (string) $output;
+    }
+
+    /**
+     * 執行較久的 SSH 指令前調整逾時（phpseclib 預設只等 10 秒，大型套件複製常會超過）。
+     * 能解除 PHP 執行時間限制時就不限制 SSH 等待時間；
+     * 否則以剩餘的 PHP 執行時間為上限，讓頁面能在被 PHP 中斷前顯示失敗原因。
+     */
+    private static function prepare_ssh_timeout($ssh): int
+    {
+        $timeout = 0;
+        if (!function_exists('set_time_limit') || !@set_time_limit(0)) {
+            $limit = (int) ini_get('max_execution_time');
+            if ($limit > 0) {
+                $elapsed = isset($_SERVER['REQUEST_TIME_FLOAT']) ? (int) ceil(microtime(true) - (float) $_SERVER['REQUEST_TIME_FLOAT']) : 0;
+                $timeout = max(10, $limit - $elapsed - 5);
+            }
+        }
+        if (method_exists($ssh, 'setTimeout')) {
+            $ssh->setTimeout($timeout);
+        }
+        if (method_exists($ssh, 'setKeepAlive')) {
+            $ssh->setKeepAlive(15);
+        }
+        return $timeout;
+    }
+
+    /**
+     * 將 SSH 指令失敗的狀況轉成使用者看得懂的原因說明
+     */
+    private static function ssh_failure_reason($ssh, $status, int $timeout): string
+    {
+        if (method_exists($ssh, 'isTimeout') && $ssh->isTimeout()) {
+            return sprintf(_MA_TADADM_SSH_REASON_TIMEOUT, $timeout);
+        }
+        if (false === $status || null === $status) {
+            return _MA_TADADM_SSH_REASON_NO_STATUS;
+        }
+        $hints = [
+            126 => _MA_TADADM_SSH_HINT_NO_PERMISSION,
+            127 => _MA_TADADM_SSH_HINT_NOT_FOUND,
+            137 => _MA_TADADM_SSH_HINT_KILLED,
+            143 => _MA_TADADM_SSH_HINT_TERMINATED,
+        ];
+        return sprintf(_MA_TADADM_SSH_REASON_EXIT, (int) $status) . ($hints[(int) $status] ?? _MA_TADADM_SSH_HINT_SEE_OUTPUT);
     }
 
     private static function prepare_package_directory(string $path, string $fail_url): void

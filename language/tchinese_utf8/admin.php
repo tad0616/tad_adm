@@ -220,6 +220,16 @@ define('_MA_TADADM_UPGRADE_WARN', '升級檔案已複製，但部分步驟需要
 define('_MA_TADADM_WRITE_FAIL', '無法寫入下載檔 %1$s。PHP 以「%2$s」身分執行，對 uploads 目錄沒有寫入權限。請修正 uploads 的擁有者或權限（例如以 root 執行：chmod -R 777 uploads），或改用 SSH 登入方式執行升級。');
 define('_MA_TADADM_MANIFEST_INVALID', '升級流程檔 upgrade.json 無效：%s');
 define('_MA_TADADM_SSH_STEPS_FAIL', '透過 SSH 執行時，有升級步驟失敗：<pre>%s</pre>');
+define('_MA_TADADM_SSH_REASON_TIMEOUT', '指令執行超過 %d 秒仍未完成（通常是檔案較大或主機速度較慢），已達主機允許的 PHP 執行時間上限。伺服器上的複製作業可能仍在背景進行，請稍等幾分鐘後重新整理頁面確認是否已完成；若仍未完成，請主機管理者調高 PHP 的 max_execution_time，或改用手動上傳檔案。');
+define('_MA_TADADM_SSH_REASON_NO_STATUS', 'SSH 連線在指令回報結果前就中斷了（可能是主機或防火牆切斷了執行較久的連線），無法確認是否已完成。請重新整理頁面確認版本，若仍未更新請再執行一次。');
+define('_MA_TADADM_SSH_REASON_DISCONNECT', 'SSH 連線發生錯誤：%s');
+define('_MA_TADADM_SSH_REASON_EXIT', '指令執行失敗（結束代碼 %d）：');
+define('_MA_TADADM_SSH_REASON_OUTPUT', '指令輸出的訊息：');
+define('_MA_TADADM_SSH_HINT_NO_PERMISSION', '檔案或目錄沒有執行權限。');
+define('_MA_TADADM_SSH_HINT_NOT_FOUND', '主機上找不到需要的指令。');
+define('_MA_TADADM_SSH_HINT_KILLED', '程序被系統強制終止，可能是記憶體不足或超過主機資源限制。');
+define('_MA_TADADM_SSH_HINT_TERMINATED', '程序被終止，可能超過主機的執行時間限制。');
+define('_MA_TADADM_SSH_HINT_SEE_OUTPUT', '請參考下方的指令輸出訊息（常見原因為目錄權限不足或磁碟空間不足）。');
 define('_MA_TADADM_WARN_STEP', '步驟 %1$d（%2$s）有 %3$d 個項目失敗，例如：%4$s');
 define('_MA_TADADM_SSH_WARN_STEP', '步驟 %1$d（%2$s）未完全成功，請檢查目標：%3$s');
 define('_MA_TADADM_SSH_WARN_OUTPUT', 'SSH 輸出的詳細訊息：');

@@ -1,8 +1,10 @@
-Tad Adm 3.92 (Released 2026-12-04)
+Tad Adm 3.92 (Released 2026-12-05)
 ==================================================================
 1. Fixed an issue during Online Install/Upgrade where the lightbox preloaded other modules' install links in the background, frequently causing token expiration
 2. Added compatibility handling when the host blocks embedded frames, automatically falling back to a new tab for popups and using background fetch for XOOPS SSH upgrade results
 3. Added browser autofill support and short-lived encrypted session password caching with a clear option for the SSH login form
+4. Added security verification to Online Install/Upgrade and XOOPS patch upgrade links to prevent installs triggered by tricked clicks
+5. SSH install/upgrade failures now show a clear reason, and fixed large packages being reported as failed when copying took longer
 
 Tad Adm 3.91 (Released 2026-11-30)
 ==================================================================
