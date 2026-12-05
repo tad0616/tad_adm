@@ -1512,6 +1512,25 @@ class OnlineUpgrade
         return $plain;
     }
 
+    /**
+     * 立即將 Session 寫入儲存區後再重新開啟。
+     * PHP 預設在請求結束時才寫入 Session，長時間執行的請求若被主機中斷，
+     * 或期間有其他請求以舊資料覆寫，剛暫存的資料就會遺失。
+     */
+    private static function persist_session(): void
+    {
+        if (PHP_SESSION_ACTIVE !== session_status() || headers_sent()) {
+            return;
+        }
+        if (!session_write_close()) {
+            error_log('[tad_adm] Unable to write session after SSH login');
+            return;
+        }
+        if (!@session_start()) {
+            error_log('[tad_adm] Unable to reopen session after SSH login');
+        }
+    }
+
     public static function has_cached_ssh_password(): bool
     {
         return null !== self::get_cached_ssh_password();
@@ -1583,6 +1602,8 @@ class OnlineUpgrade
 
         // 不明文存入 Session；改以 HttpOnly Cookie 金鑰 + Session 密文短期加密暫存
         self::store_ssh_password($effective_passwd);
+        // 安裝升級可能執行很久，甚至被主機中斷；先把暫存密碼寫回 Session，避免請求結束前遺失
+        self::persist_session();
 
         $work_dir = self::get_work_dir($act);
 
