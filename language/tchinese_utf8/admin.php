@@ -247,3 +247,9 @@ define('_MA_TADADM_SSH_PASS_CACHED_PLACEHOLDER', '••••••••（已
 define('_MA_TADADM_SSH_PASS_CLEAR', '清除暫存密碼');
 define('_MA_TADADM_SSH_PASS_CLEARED', '已清除暫存的 SSH 密碼，請重新輸入。');
 define('_MA_TADADM_INSTALL_TOKEN_INVALID', '安裝連結已失效或逾時，請重新整理頁面後再操作一次。');
+define('_MA_TADADM_SSH_STATUS_CONNECTING', 'SSH 連線中…');
+define('_MA_TADADM_SSH_STATUS_DOWNLOADING', '下載中…');
+define('_MA_TADADM_SSH_STATUS_EXTRACTING', '解壓中…');
+define('_MA_TADADM_SSH_STATUS_OVERWRITING', '覆蓋中…');
+define('_MA_TADADM_SSH_STATUS_DELETING', '刪除中…');
+define('_MA_TADADM_SSH_STATUS_FINISHING', '完成中…');

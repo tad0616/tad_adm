@@ -248,3 +248,9 @@ define('_MA_TADADM_SSH_PASS_CACHED_PLACEHOLDER', '•••••••• (Pass
 define('_MA_TADADM_SSH_PASS_CLEAR', 'Clear cached password');
 define('_MA_TADADM_SSH_PASS_CLEARED', 'Cached SSH password has been cleared. Please enter it again.');
 define('_MA_TADADM_INSTALL_TOKEN_INVALID', 'The install link has expired or is invalid. Please reload the page and try again.');
+define('_MA_TADADM_SSH_STATUS_CONNECTING', 'Connecting via SSH...');
+define('_MA_TADADM_SSH_STATUS_DOWNLOADING', 'Downloading...');
+define('_MA_TADADM_SSH_STATUS_EXTRACTING', 'Extracting...');
+define('_MA_TADADM_SSH_STATUS_OVERWRITING', 'Overwriting...');
+define('_MA_TADADM_SSH_STATUS_DELETING', 'Deleting...');
+define('_MA_TADADM_SSH_STATUS_FINISHING', 'Finishing...');

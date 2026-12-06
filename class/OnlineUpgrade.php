@@ -987,7 +987,7 @@ class OnlineUpgrade
     {
         if ('patch' === $act) {
             if (self::get_upgrade_file($file_link, 'patch', $xoops_sn, $ssh)) {
-                redirect_header('xoops.php', 3, _MA_TADADM_PATCH_OK);
+                self::redirect_after_progress('xoops.php', 3, _MA_TADADM_PATCH_OK);
             }
         } elseif ('upgrade' === $act) {
             if (self::get_upgrade_file($file_link, 'upgrade', $xoops_sn, $ssh)) {
@@ -1007,7 +1007,9 @@ class OnlineUpgrade
             return false;
         }
         if ($ssh) {
+            UpgradeProgress::update(self::ssh_status_label('_MA_TADADM_SSH_STATUS_DELETING', 'Deleting...'));
             self::run_ssh_command($ssh, 'rm -rf -- ' . escapeshellarg($path) . ' 2>&1', $_SERVER['PHP_SELF'] . '?tad_adm_tpl=clean', _MA_TADADM_THEME_DELETE_SSH_FAIL);
+            UpgradeProgress::resumeSession();
         } else {
             $scan = ['count' => 0, 'paths' => [], 'seen' => [], 'user' => UpgradeManifest::php_user(), 'root' => XOOPS_ROOT_PATH];
             self::scan_theme_delete($path, $scan);
@@ -1388,6 +1390,17 @@ class OnlineUpgrade
         redirect_header($url, $time, $message);
     }
 
+    private static function redirect_after_progress(string $url, int $time, string $message): void
+    {
+        UpgradeProgress::resumeSession();
+        redirect_header($url, $time, $message);
+    }
+
+    private static function ssh_status_label(string $constName, string $fallback): string
+    {
+        return defined($constName) ? (string) constant($constName) : $fallback;
+    }
+
     public static function manifest_progress(array $step): void
     {
         UpgradeProgress::update(self::manifest_progress_message($step), 'manifest-' . $step['n']);
@@ -1604,6 +1617,13 @@ class OnlineUpgrade
         self::store_ssh_password($effective_passwd);
         // 安裝升級可能執行很久，甚至被主機中斷；先把暫存密碼寫回 Session，避免請求結束前遺失
         self::persist_session();
+
+        // 釋放 Session 鎖定並啟用進度檔，讓前端按鈕可即時顯示下載中／解壓中／覆蓋中等狀態
+        // （XOOPS 核心升級已在 get_upgrade_file() 自行初始化步驟式進度）
+        $progress_token = \Xmf\Request::getString('upgrade_progress_token', '', 'POST');
+        if ('' !== $progress_token && !($xoops_sn && 'upgrade' === $act)) {
+            UpgradeProgress::start($progress_token);
+        }
 
         $work_dir = self::get_work_dir($act);
 
@@ -1829,26 +1849,28 @@ class OnlineUpgrade
         if (!$inSchoolWeb) {
             $fail_url = $_SERVER['PHP_SELF'] . '?tad_adm_tpl=clean';
             if (!preg_match('/^[a-zA-Z0-9_-]+$/D', $dirname)) {
-                redirect_header($fail_url, 10, sprintf(_MA_TADADM_INVALID_PACKAGE_DIR, htmlspecialchars($dirname, ENT_QUOTES)));
+                self::redirect_after_progress($fail_url, 10, sprintf(_MA_TADADM_INVALID_PACKAGE_DIR, htmlspecialchars($dirname, ENT_QUOTES)));
             }
             $orig_link         = $file_link;
             $resolved_download = self::resolve_package_download((string) $file_link, (string) ($TadAmModuleConfig['source'] ?? ''), (string) $dirname);
             if (null === $resolved_download) {
-                redirect_header($fail_url, 10, sprintf(_MA_TADADM_DL_FAIL, htmlspecialchars((string) $file_link, ENT_QUOTES, 'UTF-8')));
+                self::redirect_after_progress($fail_url, 10, sprintf(_MA_TADADM_DL_FAIL, htmlspecialchars((string) $file_link, ENT_QUOTES, 'UTF-8')));
             }
             list($file_link, $new_file) = $resolved_download;
             self::prepare_package_directory(XOOPS_ROOT_PATH . '/uploads/tad_adm', $fail_url);
+            UpgradeProgress::update(self::ssh_status_label('_MA_TADADM_SSH_STATUS_DOWNLOADING', 'Downloading...'));
             self::copyemz($file_link, $new_file, $update_sn);
 
             if (!is_file($new_file)) {
-                redirect_header($_SERVER['PHP_SELF'] . '?tad_adm_tpl=clean', 3, sprintf(_MA_TADADM_DL_FAIL, htmlspecialchars($file_link, ENT_QUOTES, 'UTF-8')));
+                self::redirect_after_progress($_SERVER['PHP_SELF'] . '?tad_adm_tpl=clean', 3, sprintf(_MA_TADADM_DL_FAIL, htmlspecialchars($file_link, ENT_QUOTES, 'UTF-8')));
             }
 
             $source = XOOPS_ROOT_PATH . "/uploads/tad_adm/$dirname";
             $dest = XOOPS_ROOT_PATH . "/{$work_dir}/{$dirname}";
+            UpgradeProgress::update(self::ssh_status_label('_MA_TADADM_SSH_STATUS_EXTRACTING', 'Extracting...'));
             if (is_dir($source) && !Utility::delete_directory($source)) {
                 error_log("[tad_adm] failed to remove previous staging directory: {$source}");
-                redirect_header($fail_url, 15, sprintf(_MA_TADADM_EXTRACT_FAIL, htmlspecialchars($source, ENT_QUOTES)));
+                self::redirect_after_progress($fail_url, 15, sprintf(_MA_TADADM_EXTRACT_FAIL, htmlspecialchars($source, ENT_QUOTES)));
             }
 
             $extracted = self::extract_zip($new_file, XOOPS_ROOT_PATH . '/uploads/tad_adm/');
@@ -1856,10 +1878,11 @@ class OnlineUpgrade
                 if ($extracted && !is_dir($source)) {
                     error_log("[tad_adm] zip extracted but expected directory missing: {$source}");
                 }
-                redirect_header($fail_url, 15, sprintf(_MA_TADADM_EXTRACT_FAIL, htmlspecialchars($source, ENT_QUOTES)));
+                self::redirect_after_progress($fail_url, 15, sprintf(_MA_TADADM_EXTRACT_FAIL, htmlspecialchars($source, ENT_QUOTES)));
             }
 
             if (!empty($ssh)) {
+                UpgradeProgress::update(self::ssh_status_label('_MA_TADADM_SSH_STATUS_OVERWRITING', 'Overwriting...'));
                 $cmd = '{ mkdir -p ' . escapeshellarg($dest) . ' && cp -R ' . escapeshellarg($source . '/.') . ' ' . escapeshellarg($dest . '/') . '; } 2>&1';
                 self::run_ssh_command($ssh, $cmd, $fail_url);
             } else {
@@ -1869,20 +1892,23 @@ class OnlineUpgrade
                     self::package_ssh_form($orig_link, $dirname, $act, $update_sn, self::preflight_message($preflight));
                     return false;
                 }
+                UpgradeProgress::update(self::ssh_status_label('_MA_TADADM_SSH_STATUS_OVERWRITING', 'Overwriting...'));
                 $report = UpgradeManifest::run_php([$step]);
                 if ($report['errors']) {
-                    redirect_header($fail_url, 30, sprintf(_MA_TADADM_COPY_FAIL, count($report['errors']), self::format_path_list($report['errors'], 10)));
+                    self::redirect_after_progress($fail_url, 30, sprintf(_MA_TADADM_COPY_FAIL, count($report['errors']), self::format_path_list($report['errors'], 10)));
                 }
             }
+            UpgradeProgress::update(self::ssh_status_label('_MA_TADADM_SSH_STATUS_FINISHING', 'Finishing...'));
             if (!unlink($new_file)) {
                 error_log("[tad_adm] Could not remove downloaded package: $new_file");
             }
         }
 
+        UpgradeProgress::resumeSession();
         if (is_dir(XOOPS_ROOT_PATH . "/{$work_dir}/{$dirname}")) {
             return true;
         }
-        redirect_header($_SERVER['PHP_SELF'] . '?tad_adm_tpl=clean', 3, sprintf(_MA_TADADM_MV_FAIL, XOOPS_ROOT_PATH . "/uploads/tad_adm/$dirname"));
+        self::redirect_after_progress($_SERVER['PHP_SELF'] . '?tad_adm_tpl=clean', 3, sprintf(_MA_TADADM_MV_FAIL, XOOPS_ROOT_PATH . "/uploads/tad_adm/$dirname"));
     }
 
     private static function run_ssh_command($ssh, string $command, string $fail_url, ?string $visibleErrorFormat = null): string
@@ -1910,7 +1936,7 @@ class OnlineUpgrade
             if ('' !== $outputText) {
                 $details .= "\n\n" . _MA_TADADM_SSH_REASON_OUTPUT . "\n" . $outputText;
             }
-            redirect_header($fail_url, 30, sprintf($visibleErrorFormat ?? _MA_TADADM_SSH_STEPS_FAIL, htmlspecialchars($details, ENT_QUOTES)));
+            self::redirect_after_progress($fail_url, 30, sprintf($visibleErrorFormat ?? _MA_TADADM_SSH_STEPS_FAIL, htmlspecialchars($details, ENT_QUOTES)));
         }
         return (string) $output;
     }
@@ -1962,7 +1988,7 @@ class OnlineUpgrade
     private static function prepare_package_directory(string $path, string $fail_url): void
     {
         if ((!is_dir($path) && !@mkdir($path, 0755, true) && !is_dir($path)) || !is_writable($path) || !is_writable(XOOPS_ROOT_PATH . '/uploads')) {
-            redirect_header($fail_url, 15, sprintf(_MA_TADADM_STAGING_WRITE_FAIL, htmlspecialchars($path, ENT_QUOTES), htmlspecialchars(UpgradeManifest::php_user(), ENT_QUOTES)));
+            self::redirect_after_progress($fail_url, 15, sprintf(_MA_TADADM_STAGING_WRITE_FAIL, htmlspecialchars($path, ENT_QUOTES), htmlspecialchars(UpgradeManifest::php_user(), ENT_QUOTES)));
         }
     }
 
@@ -2566,26 +2592,28 @@ class OnlineUpgrade
         $orig_link         = $file_link;
         $resolved_download = self::resolve_package_download((string) $file_link, (string) ($TadAmModuleConfig['source'] ?? ''));
         if (null === $resolved_download) {
-            redirect_header($fail_url, 10, sprintf(_MA_TADADM_DL_FAIL, htmlspecialchars((string) $file_link, ENT_QUOTES, 'UTF-8')));
+            self::redirect_after_progress($fail_url, 10, sprintf(_MA_TADADM_DL_FAIL, htmlspecialchars((string) $file_link, ENT_QUOTES, 'UTF-8')));
         }
         list($file_link, $new_file) = $resolved_download;
 
         self::prepare_package_directory(XOOPS_ROOT_PATH . '/uploads/tad_adm', $fail_url);
+        UpgradeProgress::update(self::ssh_status_label('_MA_TADADM_SSH_STATUS_DOWNLOADING', 'Downloading...'));
         self::copyemz($file_link, $new_file, $update_sn);
 
         if (!is_file($new_file)) {
-            redirect_header($_SERVER['PHP_SELF'] . '?tad_adm_tpl=clean', 3, sprintf(_MA_TADADM_DL_FAIL, htmlspecialchars($file_link, ENT_QUOTES, 'UTF-8')));
+            self::redirect_after_progress($_SERVER['PHP_SELF'] . '?tad_adm_tpl=clean', 3, sprintf(_MA_TADADM_DL_FAIL, htmlspecialchars($file_link, ENT_QUOTES, 'UTF-8')));
         }
 
         $work_path = XOOPS_ROOT_PATH . "/uploads/tad_adm/$module_sn";
+        UpgradeProgress::update(self::ssh_status_label('_MA_TADADM_SSH_STATUS_EXTRACTING', 'Extracting...'));
         if (is_dir($work_path) && !Utility::delete_directory($work_path)) {
-            redirect_header($fail_url, 15, sprintf(_MA_TADADM_EXTRACT_FAIL, htmlspecialchars($work_path, ENT_QUOTES)));
+            self::redirect_after_progress($fail_url, 15, sprintf(_MA_TADADM_EXTRACT_FAIL, htmlspecialchars($work_path, ENT_QUOTES)));
         }
         self::prepare_package_directory($work_path, $fail_url);
 
         $extracted = self::extract_zip($new_file, $work_path . '/');
         if (!$extracted) {
-            redirect_header($fail_url, 15, sprintf(_MA_TADADM_EXTRACT_FAIL, htmlspecialchars($work_path, ENT_QUOTES)));
+            self::redirect_after_progress($fail_url, 15, sprintf(_MA_TADADM_EXTRACT_FAIL, htmlspecialchars($work_path, ENT_QUOTES)));
         }
 
         $manifest = $work_path . '/upgrade.json';
@@ -2596,47 +2624,50 @@ class OnlineUpgrade
                     'WORK' => $work_path, 'NEW_FILE' => $new_file, 'SN' => $module_sn,
                 ]);
             } catch (\RuntimeException $e) {
-                redirect_header($fail_url, 10, sprintf(_MA_TADADM_MANIFEST_INVALID, htmlspecialchars($e->getMessage(), ENT_QUOTES)));
+                self::redirect_after_progress($fail_url, 10, sprintf(_MA_TADADM_MANIFEST_INVALID, htmlspecialchars($e->getMessage(), ENT_QUOTES)));
             }
         } elseif (!empty($ssh)) {
             $script = $work_path . '/ssh.txt';
             $contents = is_file($script) ? file_get_contents($script) : false;
             if (false === $contents) {
-                redirect_header($fail_url, 10, sprintf(_MA_TADADM_SCRIPT_NOT_FOUND, htmlspecialchars($script, ENT_QUOTES)));
+                self::redirect_after_progress($fail_url, 10, sprintf(_MA_TADADM_SCRIPT_NOT_FOUND, htmlspecialchars($script, ENT_QUOTES)));
             }
             $script_path = $work_path . '/upgrade.sh';
             $contents = str_replace(['XOOPS_ROOT_PATH', 'XOOPS_VAR_PATH', 'XOOPS_PATH', 'NEW_FILE', 'MODULE_SN', "\r\n", "\r"], [XOOPS_ROOT_PATH, XOOPS_VAR_PATH, XOOPS_PATH, $new_file, (string) $module_sn, "\n", "\n"], $contents);
             if (false === file_put_contents($script_path, "#!/bin/sh\nset -e\n" . $contents)) {
-                redirect_header($fail_url, 10, sprintf(_MA_TADADM_SCRIPT_NOT_FOUND, htmlspecialchars($script_path, ENT_QUOTES)));
+                self::redirect_after_progress($fail_url, 10, sprintf(_MA_TADADM_SCRIPT_NOT_FOUND, htmlspecialchars($script_path, ENT_QUOTES)));
             }
+            UpgradeProgress::update(self::ssh_status_label('_MA_TADADM_SSH_STATUS_OVERWRITING', 'Overwriting...'));
             self::run_ssh_command($ssh, 'sh ' . escapeshellarg($script_path) . ' 2>&1', $fail_url);
         } else {
             $script = $work_path . '/go.txt';
             if (!is_readable($script)) {
-                redirect_header($fail_url, 10, sprintf(_MA_TADADM_SCRIPT_NOT_FOUND, htmlspecialchars($script, ENT_QUOTES)));
+                self::redirect_after_progress($fail_url, 10, sprintf(_MA_TADADM_SCRIPT_NOT_FOUND, htmlspecialchars($script, ENT_QUOTES)));
             }
         }
 
         if (isset($steps) && !empty($ssh)) {
             $script_path = $work_path . '/upgrade.sh';
             if (false === file_put_contents($script_path, UpgradeManifest::to_shell($steps))) {
-                redirect_header($fail_url, 10, sprintf(_MA_TADADM_SCRIPT_NOT_FOUND, htmlspecialchars($script_path, ENT_QUOTES)));
+                self::redirect_after_progress($fail_url, 10, sprintf(_MA_TADADM_SCRIPT_NOT_FOUND, htmlspecialchars($script_path, ENT_QUOTES)));
             }
+            UpgradeProgress::update(self::ssh_status_label('_MA_TADADM_SSH_STATUS_OVERWRITING', 'Overwriting...'));
             $output = self::run_ssh_command($ssh, 'sh ' . escapeshellarg($script_path) . ' 2>&1', $fail_url);
             [, $warnings] = UpgradeManifest::parse_shell_output($output);
             if ($warnings) {
-                redirect_header('main.php', 15, sprintf(_MA_TADADM_UPGRADE_WARN, htmlspecialchars(implode('; ', $warnings), ENT_QUOTES)));
+                self::redirect_after_progress('main.php', 15, sprintf(_MA_TADADM_UPGRADE_WARN, htmlspecialchars(implode('; ', $warnings), ENT_QUOTES)));
             }
         } elseif (empty($ssh)) {
             $preflight = isset($steps) ? UpgradeManifest::preflight($steps, XOOPS_ROOT_PATH) : self::preflight_go_scan($script, $new_file, $module_sn);
             if ($preflight['count'] > 0) {
                 $force_link = $_SERVER['PHP_SELF'] . '?' . http_build_query(['op' => $act, 'file_link' => $orig_link, 'update_sn' => $update_sn, 'module_sn' => $module_sn, 'force_ssh' => 1, 'tad_adm_tpl' => 'clean', self::INSTALL_TOKEN_NAME . '_REQUEST' => self::install_token()]);
-                redirect_header($fail_url, 30, self::preflight_message($preflight) . '<br><a href="' . htmlspecialchars($force_link, ENT_QUOTES) . '">SSH</a>');
+                self::redirect_after_progress($fail_url, 30, self::preflight_message($preflight) . '<br><a href="' . htmlspecialchars($force_link, ENT_QUOTES) . '">SSH</a>');
             }
+            UpgradeProgress::update(self::ssh_status_label('_MA_TADADM_SSH_STATUS_OVERWRITING', 'Overwriting...'));
             $report = isset($steps) ? UpgradeManifest::run_php($steps) : self::execute_go_instructions($script, $new_file, $module_sn);
             $errors = isset($steps) ? $report['errors'] : $report['copy'];
             if ($errors) {
-                redirect_header($fail_url, 30, sprintf(_MA_TADADM_COPY_FAIL, count($errors), self::format_path_list($errors, 10)));
+                self::redirect_after_progress($fail_url, 30, sprintf(_MA_TADADM_COPY_FAIL, count($errors), self::format_path_list($errors, 10)));
             }
             if (!isset($steps)) {
                 $warnings = self::go_warnings($report);
@@ -2648,10 +2679,12 @@ class OnlineUpgrade
                 $warnings = implode('; ', $warnings);
             }
             if ('' !== $warnings) {
-                redirect_header('main.php', 15, sprintf(_MA_TADADM_UPGRADE_WARN, $warnings));
+                self::redirect_after_progress('main.php', 15, sprintf(_MA_TADADM_UPGRADE_WARN, $warnings));
             }
         }
 
+        UpgradeProgress::update(self::ssh_status_label('_MA_TADADM_SSH_STATUS_FINISHING', 'Finishing...'));
+        UpgradeProgress::resumeSession();
         return true;
     }
 }

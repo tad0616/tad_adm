@@ -43,12 +43,10 @@
             <input type="hidden" name="update_sn" value="<{$update_sn|default:''|escape:'html'}>">
             <input type="hidden" name="module_sn" value="<{$module_sn|default:''|escape:'html'}>">
             <input type="hidden" name="xoops_sn" value="<{$xoops_sn|default:''|escape:'html'}>">
-            <{if $action|default:'' == 'xoops.php' && $act|default:'' == 'upgrade'}>
-                <input type="hidden" name="upgrade_progress_token" value="<{$upgrade_progress_token|default:''|escape:'html'}>">
-            <{/if}>
+            <input type="hidden" name="upgrade_progress_token" value="<{$upgrade_progress_token|default:''|escape:'html'}>">
             <input type="hidden" name="tad_adm_tpl" value="clean">
             <input type="hidden" name="op" value="ssh_login">
-            <button type="submit" class="btn btn-primary"><{$smarty.const._MA_TADADM_LOGIN}>SSH</button>
+            <button type="submit" id="ssh-login-submit" class="btn btn-primary"><{$smarty.const._MA_TADADM_LOGIN}>SSH</button>
             <{if $has_cached_ssh_passwd|default:false}>
                 <button type="submit" name="clear_ssh_cache" value="1" formnovalidate class="btn btn-outline-secondary ms-2"><{$smarty.const._MA_TADADM_SSH_PASS_CLEAR|escape:'html'}></button>
             <{/if}>
@@ -67,7 +65,7 @@
     <div id="ssh-upgrade-confirmed" hidden></div>
     <iframe id="ssh-upgrade-result" name="ssh-upgrade-result" title="<{$smarty.const._MA_TADADM_SSH_UPGRADE_RESULT|escape:'html'}>"
             style="width: 100%; min-height: 420px; border: 0" hidden></iframe>
-    <script src="<{$xoops_url}>/modules/tad_adm/js/xoops_upgrade_progress.js?v=2026120401"></script>
+    <script src="<{$xoops_url}>/modules/tad_adm/js/xoops_upgrade_progress.js?v=2026120601"></script>
     <script>
         (function () {
             var form = document.querySelector('#ssh-login-content form');
@@ -91,6 +89,38 @@
                 'upgrade_progress.php',
                 document.getElementById('ssh-upgrade-confirmed')
             );
+        }());
+    </script>
+<{else}>
+    <span id="ssh-login-status-live" class="visually-hidden" role="status" aria-live="polite"></span>
+    <script src="<{$xoops_url}>/modules/tad_adm/js/xoops_upgrade_progress.js?v=2026120601"></script>
+    <script>
+        (function () {
+            var form = document.querySelector('#ssh-login-content form');
+            var submitBtn = document.getElementById('ssh-login-submit');
+            var liveRegion = document.getElementById('ssh-login-status-live');
+            var connectingText = '<{$smarty.const._MA_TADADM_SSH_STATUS_CONNECTING|escape:"javascript"}>';
+            if (!form || !submitBtn) {
+                return;
+            }
+            if (window.tadAdmUpgradeProgress && typeof window.tadAdmUpgradeProgress.bindSshButton === 'function') {
+                window.tadAdmUpgradeProgress.bindSshButton(
+                    form,
+                    submitBtn,
+                    'upgrade_progress.php',
+                    connectingText,
+                    liveRegion
+                );
+                return;
+            }
+            form.addEventListener('submit', function (event) {
+                if (event.submitter && event.submitter.name === 'clear_ssh_cache') {
+                    return;
+                }
+                submitBtn.disabled = true;
+                submitBtn.setAttribute('aria-busy', 'true');
+                submitBtn.textContent = connectingText;
+            });
         }());
     </script>
 <{/if}>

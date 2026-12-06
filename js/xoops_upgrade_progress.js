@@ -144,6 +144,144 @@
                 }
             });
         },
+        bindSshButton: function (form, submitBtn, endpoint, initialMessage, liveRegion) {
+            if (!form || !submitBtn) {
+                return;
+            }
+            var submitted = false;
+            var stopped = false;
+            var timer = null;
+            var request = null;
+            var originalNodes = [];
+            Array.prototype.forEach.call(submitBtn.childNodes, function (node) {
+                originalNodes.push(node.cloneNode(true));
+            });
+            var clearBtn = form.querySelector('button[name="clear_ssh_cache"]');
+            var textInputs = form.querySelectorAll('input[type="text"], input[type="password"]');
+
+            function setButtonStatus(text) {
+                if (!text) {
+                    return;
+                }
+                if (submitBtn.dataset.tadAdmStatusText === text) {
+                    return;
+                }
+                submitBtn.dataset.tadAdmStatusText = text;
+                submitBtn.textContent = '';
+                var spinner = document.createElement('span');
+                spinner.className = 'spinner-border spinner-border-sm me-1';
+                spinner.setAttribute('role', 'status');
+                spinner.setAttribute('aria-hidden', 'true');
+                submitBtn.appendChild(spinner);
+                submitBtn.appendChild(document.createTextNode(text));
+                if (liveRegion) {
+                    liveRegion.textContent = text;
+                }
+            }
+
+            function stopPolling() {
+                stopped = true;
+                if (timer) {
+                    window.clearTimeout(timer);
+                    timer = null;
+                }
+                if (request) {
+                    request.abort();
+                    request = null;
+                }
+            }
+
+            function resetFormState() {
+                stopPolling();
+                submitted = false;
+                stopped = false;
+                delete submitBtn.dataset.tadAdmStatusText;
+                submitBtn.disabled = false;
+                submitBtn.removeAttribute('aria-busy');
+                submitBtn.textContent = '';
+                originalNodes.forEach(function (node) {
+                    submitBtn.appendChild(node.cloneNode(true));
+                });
+                if (clearBtn) {
+                    clearBtn.disabled = false;
+                }
+                Array.prototype.forEach.call(textInputs, function (input) {
+                    input.readOnly = false;
+                });
+                if (liveRegion) {
+                    liveRegion.textContent = '';
+                }
+            }
+
+            function startPolling(token) {
+                stopped = false;
+                function poll() {
+                    if (stopped) {
+                        return;
+                    }
+                    request = new XMLHttpRequest();
+                    request.open('GET', endpoint + '?token=' + encodeURIComponent(token), true);
+                    request.timeout = 10000;
+                    request.onload = function () {
+                        if (stopped) {
+                            return;
+                        }
+                        if (request.status === 200) {
+                            try {
+                                var data = JSON.parse(request.responseText);
+                                if (data && typeof data.message === 'string' && data.message !== '') {
+                                    setButtonStatus(data.message);
+                                }
+                            } catch (error) {
+                                // 忽略暫時性解析錯誤，維持目前狀態文字
+                            }
+                        }
+                        timer = window.setTimeout(poll, 600);
+                    };
+                    request.onerror = request.ontimeout = function () {
+                        if (!stopped) {
+                            timer = window.setTimeout(poll, 1500);
+                        }
+                    };
+                    request.send();
+                }
+                timer = window.setTimeout(poll, 300);
+            }
+
+            window.addEventListener('pagehide', stopPolling);
+            window.addEventListener('pageshow', function (event) {
+                if (event.persisted) {
+                    resetFormState();
+                }
+            });
+
+            form.addEventListener('submit', function (event) {
+                if (event.submitter && event.submitter.name === 'clear_ssh_cache') {
+                    return;
+                }
+                if (submitted) {
+                    event.preventDefault();
+                    return;
+                }
+                submitted = true;
+                var token = window.tadAdmUpgradeProgress.token();
+                if (form.elements.upgrade_progress_token) {
+                    form.elements.upgrade_progress_token.value = token;
+                }
+                Array.prototype.forEach.call(textInputs, function (input) {
+                    input.readOnly = true;
+                });
+                if (clearBtn) {
+                    clearBtn.disabled = true;
+                }
+                submitBtn.disabled = true;
+                submitBtn.setAttribute('aria-busy', 'true');
+                setButtonStatus(initialMessage);
+                if (token) {
+                    startPolling(token);
+                }
+            });
+        },
         start: function (element, token, endpoint) {
             var stopped = false;
             var timer;
