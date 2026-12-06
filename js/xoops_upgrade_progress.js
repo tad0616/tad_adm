@@ -38,16 +38,33 @@
                 return text;
             }
 
+            function resolveSameOriginUrl(rawUrl) {
+                if (!rawUrl) {
+                    return window.location.href;
+                }
+                try {
+                    var parsed = new URL(rawUrl, window.location.href);
+                    if (parsed.origin === window.location.origin) {
+                        return parsed.toString();
+                    }
+                } catch (error) {
+                    // 忽略無效網址，退回目前頁面
+                }
+                return window.location.href;
+            }
+
             function finishWithDocument(doc, showIframeOnUnconfirmed) {
                 var confirmed = !!(doc && doc.getElementById('tad-adm-upgrade-handoff'));
                 var handoffContent = doc ? doc.getElementById('tad-adm-upgrade-handoff-content') : null;
+                var errorNode = doc ? doc.getElementById('tad-adm-upgrade-error') : null;
+                var handled = confirmed || !!errorNode;
                 submitted = false;
-                if (confirmed && stopProgress) {
+                if (handled && stopProgress) {
                     stopProgress();
                 }
                 content.hidden = true;
-                status.hidden = confirmed;
-                uncertain.hidden = confirmed;
+                status.hidden = handled;
+                uncertain.hidden = handled;
                 if (confirmed && handoffContent && confirmedContent) {
                     confirmedContent.textContent = '';
                     var copy = handoffContent.cloneNode(true);
@@ -55,6 +72,27 @@
                         script.remove();
                     });
                     confirmedContent.appendChild(copy);
+                    confirmedContent.hidden = false;
+                    result.hidden = true;
+                } else if (errorNode && confirmedContent) {
+                    confirmedContent.textContent = '';
+                    var alertBox = document.createElement('div');
+                    alertBox.className = 'alert alert-danger mt-2 mb-0';
+                    alertBox.setAttribute('role', 'alert');
+                    var errCopy = errorNode.cloneNode(true);
+                    errCopy.removeAttribute('id');
+                    errCopy.querySelectorAll('script').forEach(function (script) {
+                        script.remove();
+                    });
+                    alertBox.appendChild(errCopy);
+                    confirmedContent.appendChild(alertBox);
+
+                    var backLink = document.createElement('a');
+                    backLink.className = 'btn btn-primary mt-3';
+                    backLink.href = resolveSameOriginUrl(errorNode.getAttribute('data-redirect-url'));
+                    backLink.textContent = status.getAttribute('data-progress-back') || 'Back';
+                    confirmedContent.appendChild(backLink);
+
                     confirmedContent.hidden = false;
                     result.hidden = true;
                 } else if (showIframeOnUnconfirmed) {

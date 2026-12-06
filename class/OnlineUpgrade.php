@@ -263,6 +263,7 @@ class OnlineUpgrade
         }
         // Utility::dd($all_patch);
         $xoopsTpl->assign('all_patch', $all_patch);
+        $xoopsTpl->assign('time_limit_warning', self::check_time_limit_warning());
 
         if (class_exists(FooTable::class)) {
             $FooTable = new FooTable();
@@ -968,6 +969,12 @@ class OnlineUpgrade
         if (!UpgradeProgress::resumeSession()) {
             $message .= '<br>' . _MA_TADADM_SESSION_RESTORE_FAIL;
         }
+        if ('upgrade' === $act) {
+            $timeLimitWarn = self::check_time_limit_warning();
+            if ('' !== $timeLimitWarn) {
+                $message = '' === $message ? $timeLimitWarn : ($message . '<hr>' . $timeLimitWarn);
+            }
+        }
         $xoopsTpl->assign('action', 'xoops.php');
         $xoopsTpl->assign('now_op', 'login_form');
         $xoopsTpl->assign('dirname', '');
@@ -1090,8 +1097,8 @@ class OnlineUpgrade
     {
         self::$coreUpgrade = 'upgrade' === $dirname;
         if ('upgrade' === $dirname) {
-            if (!set_time_limit(0)) {
-                self::upgrade_redirect($_SERVER['PHP_SELF'] . '?tad_adm_tpl=clean', 30, _MA_TADADM_UPGRADE_TIME_LIMIT_FAIL);
+            if (function_exists('set_time_limit')) {
+                @set_time_limit(0);
             }
             ignore_user_abort(true);
             UpgradeProgress::start(\Xmf\Request::getString('upgrade_progress_token'));
@@ -1387,7 +1394,98 @@ class OnlineUpgrade
             $xoopsConfig['redirect_message_ajax'] = 0;
             $time = max(30, $time);
         }
+        if (self::$coreUpgrade && !$success) {
+            $safeUrl = htmlspecialchars((string) $url, ENT_QUOTES, 'UTF-8');
+            $message = '<div id="tad-adm-upgrade-error" data-redirect-url="' . $safeUrl . '">' . $message . '</div>';
+        }
         redirect_header($url, $time, $message);
+    }
+
+    /**
+     * 檢查目前主機的 max_execution_time 是否不足 150 秒且無法由程式自動解除。
+     * 不阻擋升級，只在低於 150 秒且無法調整時回傳警告與主機修改指引。
+     */
+    private static function check_time_limit_warning(): string
+    {
+        $original = (int) ini_get('max_execution_time');
+        if (0 === $original || $original >= 150) {
+            return '';
+        }
+        if (function_exists('set_time_limit') && @set_time_limit(0)) {
+            @set_time_limit($original);
+            return '';
+        }
+        return self::time_limit_help_message();
+    }
+
+    /**
+     * 依目前主機 PHP 環境（SAPI、php.ini 路徑、disable_functions、作業系統）產生解除執行時間限制的修改指引
+     */
+    private static function time_limit_help_message(): string
+    {
+        $sapi = PHP_SAPI;
+        $phpMinor = PHP_MAJOR_VERSION . '.' . PHP_MINOR_VERSION;
+        $iniFile = php_ini_loaded_file();
+        $iniLabel = (is_string($iniFile) && '' !== $iniFile)
+            ? '<code>' . htmlspecialchars($iniFile, ENT_QUOTES, 'UTF-8') . '</code>'
+            : htmlspecialchars(self::ssh_status_label('_MA_TADADM_TIME_LIMIT_INI_UNKNOWN', '(php.ini path unavailable)'), ENT_QUOTES, 'UTF-8');
+        $maxTime = (string) ini_get('max_execution_time');
+        $disabledList = array_map('trim', explode(',', (string) ini_get('disable_functions')));
+        $isDisabled = !function_exists('set_time_limit') || in_array('set_time_limit', $disabledList, true);
+
+        $envItems = [
+            sprintf(
+                self::ssh_status_label('_MA_TADADM_TIME_LIMIT_ENV_SAPI', 'SAPI: %1$s (PHP %2$s)'),
+                '<code>' . htmlspecialchars($sapi, ENT_QUOTES, 'UTF-8') . '</code>',
+                htmlspecialchars($phpMinor, ENT_QUOTES, 'UTF-8')
+            ),
+            sprintf(
+                self::ssh_status_label('_MA_TADADM_TIME_LIMIT_ENV_INI', 'php.ini: %s'),
+                $iniLabel
+            ),
+            sprintf(
+                self::ssh_status_label('_MA_TADADM_TIME_LIMIT_ENV_MAX', 'max_execution_time: %s s'),
+                htmlspecialchars($maxTime, ENT_QUOTES, 'UTF-8')
+            ),
+            $isDisabled
+                ? self::ssh_status_label('_MA_TADADM_TIME_LIMIT_ENV_DISABLED', 'set_time_limit is disabled in disable_functions')
+                : self::ssh_status_label('_MA_TADADM_TIME_LIMIT_ENV_LOCKED', 'set_time_limit is blocked by server configuration'),
+        ];
+
+        $steps = [
+            sprintf(
+                $isDisabled
+                    ? self::ssh_status_label('_MA_TADADM_TIME_LIMIT_STEP_DISABLE', 'Edit %s and remove set_time_limit from disable_functions, or set max_execution_time = 0.')
+                    : self::ssh_status_label('_MA_TADADM_TIME_LIMIT_STEP_LOCKED', 'Edit %s and set max_execution_time = 0.'),
+                $iniLabel
+            ),
+        ];
+
+        if ('Windows' === PHP_OS_FAMILY) {
+            $steps[] = self::ssh_status_label('_MA_TADADM_TIME_LIMIT_STEP_RESTART_WIN', 'Restart Apache/PHP from your server control panel.');
+        } elseif (false !== stripos($sapi, 'fpm')) {
+            $steps[] = sprintf(
+                self::ssh_status_label('_MA_TADADM_TIME_LIMIT_STEP_RESTART_FPM', 'Restart PHP-FPM (e.g. sudo systemctl restart php%s-fpm).'),
+                htmlspecialchars($phpMinor, ENT_QUOTES, 'UTF-8')
+            );
+        } elseif (false !== stripos($sapi, 'apache')) {
+            $steps[] = self::ssh_status_label('_MA_TADADM_TIME_LIMIT_STEP_RESTART_APACHE', 'Restart Apache.');
+        } else {
+            $steps[] = self::ssh_status_label('_MA_TADADM_TIME_LIMIT_STEP_RESTART_GENERIC', 'Restart your web server or PHP service.');
+        }
+
+        $steps[] = self::ssh_status_label('_MA_TADADM_TIME_LIMIT_STEP_SHARED', 'On shared hosting, adjust max_execution_time in your control panel or upgrade manually.');
+
+        $warnLead = sprintf(
+            self::ssh_status_label('_MA_TADADM_UPGRADE_TIME_LIMIT_WARN', 'Warning: PHP max_execution_time is only %s seconds (below 150s) and cannot be raised automatically.'),
+            htmlspecialchars($maxTime, ENT_QUOTES, 'UTF-8')
+        );
+
+        return '<p class="mb-2"><strong>' . $warnLead . '</strong></p>'
+            . '<div class="mb-1"><strong>' . self::ssh_status_label('_MA_TADADM_TIME_LIMIT_ENV_TITLE', 'Detected PHP environment:') . '</strong></div>'
+            . '<ul class="mb-2"><li>' . implode('</li><li>', $envItems) . '</li></ul>'
+            . '<div class="mb-1"><strong>' . self::ssh_status_label('_MA_TADADM_TIME_LIMIT_HOWTO_TITLE', 'How to fix:') . '</strong></div>'
+            . '<ol class="mb-0"><li>' . implode('</li><li>', $steps) . '</li></ol>';
     }
 
     private static function redirect_after_progress(string $url, int $time, string $message): void

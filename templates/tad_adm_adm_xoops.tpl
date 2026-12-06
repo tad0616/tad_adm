@@ -20,6 +20,9 @@
         <{/if}>
       </div>
     <{else}>
+        <{if $time_limit_warning|default:''}>
+            <div class="alert alert-warning" role="alert"><{$time_limit_warning}></div>
+        <{/if}>
         <div id="xoopsTab">
             <ul class="resp-tabs-list vert">
                 <{if $all_patch.patch|default:false}><li><{$smarty.const._MA_TADADM_PATCH_XOOPS_ITEMS}></li><{/if}>

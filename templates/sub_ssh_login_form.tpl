@@ -7,7 +7,8 @@
          data-progress-elapsed="<{$smarty.const._MA_TADADM_PROGRESS_ELAPSED|escape:'html'}>"
          data-progress-limit="<{$smarty.const._MA_TADADM_PROGRESS_PHP_LIMIT|escape:'html'}>"
          data-progress-unlimited="<{$smarty.const._MA_TADADM_PROGRESS_PHP_UNLIMITED|escape:'html'}>"
-         data-progress-limit-unavailable="<{$smarty.const._MA_TADADM_PROGRESS_PHP_LIMIT_UNAVAILABLE|escape:'html'}>"></div>
+         data-progress-limit-unavailable="<{$smarty.const._MA_TADADM_PROGRESS_PHP_LIMIT_UNAVAILABLE|escape:'html'}>"
+         data-progress-back="<{$smarty.const._MA_TADADM_UPGRADE_BACK|escape:'html'}>"></div>
 <{/if}>
 <div id="ssh-login-content">
 <h2><{$smarty.const._MA_TADADM_SSH_ID}></h2>
@@ -65,7 +66,7 @@
     <div id="ssh-upgrade-confirmed" hidden></div>
     <iframe id="ssh-upgrade-result" name="ssh-upgrade-result" title="<{$smarty.const._MA_TADADM_SSH_UPGRADE_RESULT|escape:'html'}>"
             style="width: 100%; min-height: 420px; border: 0" hidden></iframe>
-    <script src="<{$xoops_url}>/modules/tad_adm/js/xoops_upgrade_progress.js?v=2026120601"></script>
+    <script src="<{$xoops_url}>/modules/tad_adm/js/xoops_upgrade_progress.js?v=2026120602"></script>
     <script>
         (function () {
             var form = document.querySelector('#ssh-login-content form');
@@ -93,7 +94,7 @@
     </script>
 <{else}>
     <span id="ssh-login-status-live" class="visually-hidden" role="status" aria-live="polite"></span>
-    <script src="<{$xoops_url}>/modules/tad_adm/js/xoops_upgrade_progress.js?v=2026120601"></script>
+    <script src="<{$xoops_url}>/modules/tad_adm/js/xoops_upgrade_progress.js?v=2026120602"></script>
     <script>
         (function () {
             var form = document.querySelector('#ssh-login-content form');
