@@ -1,3 +1,8 @@
+Tad Adm 3.93 (Released 2026-12-07)
+==================================================================
+1. When installing or upgrading packages via SSH, the login button now locks immediately and displays live progress (connecting, downloading, extracting, overwriting) to prevent duplicate submissions
+2. XOOPS core upgrades now show a risk warning and host-specific PHP configuration instructions when max_execution_time is under 150 seconds and cannot be raised automatically (without blocking the upgrade), and error screens now provide a clickable return button
+
 Tad Adm 3.92 (Released 2026-12-05)
 ==================================================================
 1. Fixed an issue during Online Install/Upgrade where the lightbox preloaded other modules' install links in the background, frequently causing token expiration
