@@ -215,7 +215,7 @@ pip-log.txt
 
 manager_tn.php
 manager_xc.php
-*.md
+MODULE-CHECK.md
 
 .codegraph/
 *-old.php
