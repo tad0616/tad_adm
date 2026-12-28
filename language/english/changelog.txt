@@ -1,3 +1,8 @@
+Tad Adm 3.94 (Released 2026-12-28)
+==================================================================
+1. Upgrade Adminer to 6.3.4
+2. Fix XOOPS 2.7.7 autoloader compatibility for module and tadtools classes
+
 Tad Adm 3.93 (Released 2026-12-07)
 ==================================================================
 1. When installing or upgrading packages via SSH, the login button now locks immediately and displays live progress (connecting, downloading, extracting, overwriting) to prevent duplicate submissions
