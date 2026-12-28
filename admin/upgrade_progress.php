@@ -22,6 +22,9 @@ ob_start(static function ($output) use (&$progressResponse, &$unexpectedOutput) 
 });
 $progressBufferLevel = ob_get_level();
 require dirname(__DIR__, 3) . '/mainfile.php';
+if (!class_exists('XoopsModules\Tadtools\Utility') && defined('XOOPS_ROOT_PATH') && file_exists(XOOPS_ROOT_PATH . '/modules/tadtools/preloads/autoloader.php')) {
+    require_once XOOPS_ROOT_PATH . '/modules/tadtools/preloads/autoloader.php';
+}
 UpgradeRequest::afterBootstrap();
 require dirname(__DIR__) . '/preloads/autoloader.php';
 
